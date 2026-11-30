@@ -83,7 +83,7 @@ export default function AdminEventsBudgetPage() {
   const [programs, setPrograms] = useState([
     {
       id: "prog_1",
-      name: "Barat",
+      name: "Mayun",
       date: new Date().toISOString().split("T")[0],
       venue: "Karachi, Pakistan",
       services: {
@@ -95,10 +95,12 @@ export default function AdminEventsBudgetPage() {
   ]);
 
   const PROGRAM_PRESETS = [
+    "Mayun",
+    "Mehndi",
+    "Bari",
+    "Nikah",
     "Barat",
     "Walima",
-    "Mehndi",
-    "Mayun",
     "Engagement",
     "Qawwali / Sangeet",
     "Birthday",
@@ -192,7 +194,7 @@ export default function AdminEventsBudgetPage() {
     setPrograms([
       {
         id: "prog_1",
-        name: "Barat",
+        name: "Mayun",
         date: todayStr,
         venue: "Karachi, Pakistan",
         services: {
@@ -2007,7 +2009,7 @@ export default function AdminEventsBudgetPage() {
                       </label>
                       <div className="relative">
                         <select
-                          value={PROGRAM_PRESETS.includes(prog.name) ? prog.name : (prog.name ? "Custom" : "Barat")}
+                          value={PROGRAM_PRESETS.includes(prog.name) ? prog.name : (prog.name ? "Custom" : "Mayun")}
                           onChange={(e) => {
                             const val = e.target.value;
                             if (val === "Custom") {
