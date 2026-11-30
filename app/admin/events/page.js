@@ -65,11 +65,36 @@ export default function AdminEventsBudgetPage() {
   // New Event Modal state
   const [newEventModalOpen, setNewEventModalOpen] = useState(false);
   const [submittingNewEvent, setSubmittingNewEvent] = useState(false);
-  const [eventDaysCount, setEventDaysCount] = useState(1);
-  const [multiEventDates, setMultiEventDates] = useState([new Date().toISOString().split("T")[0]]);
 
-  // Occasion Presets & Multi-Select state
-  const OCCASION_PRESETS = [
+  const [newEventData, setNewEventData] = useState({
+    client_name: "",
+    client_phone: "",
+    total_amount: "",
+    paid_amount: "",
+    payment_method: "Cash",
+    invoice_no: "",
+    notes: "",
+  });
+
+  // Global Luxury Album toggle (Common for the whole booking)
+  const [hasGlobalAlbum, setHasGlobalAlbum] = useState(false);
+
+  // Dynamic Programs list (Per-Program Occasion, Date, Venue, Specific Services: Photo, Video, Drone)
+  const [programs, setPrograms] = useState([
+    {
+      id: "prog_1",
+      name: "Barat",
+      date: new Date().toISOString().split("T")[0],
+      venue: "Karachi, Pakistan",
+      services: {
+        photography: true,
+        videography: true,
+        drone: false,
+      },
+    },
+  ]);
+
+  const PROGRAM_PRESETS = [
     "Mayun",
     "Mehndi",
     "Barat",
@@ -79,84 +104,60 @@ export default function AdminEventsBudgetPage() {
     "Birthday",
     "Corporate Event",
   ];
-  const [selectedOccasions, setSelectedOccasions] = useState(["Barat"]);
 
-  // Multi-select services state for Book Event (just like Invoice Generator)
-  const [newEventServices, setNewEventServices] = useState({
-    photography: true,
-    videography: true,
-    drone: false,
-    album: false,
-  });
-
-  const computeServiceScopeString = (servs) => {
-    const parts = [];
-    if (servs.photography) parts.push("Photography");
-    if (servs.videography) parts.push("Videography");
-    if (servs.drone) parts.push("Drone Cinema");
-    if (servs.album) parts.push("Luxury Album");
-
-    if (parts.length === 0) return "Photography Services";
-    if (parts.length === 1) return `${parts[0]} Services`;
-    if (parts.length === 2) return `${parts[0]} & ${parts[1]} Services`;
-    return `${parts.slice(0, -1).join(", ")} & ${parts[parts.length - 1]} Services`;
-  };
-
-  const handleToggleEventService = (key) => {
-    const next = { ...newEventServices, [key]: !newEventServices[key] };
-    if (!next.photography && !next.videography && !next.drone && !next.album) {
-      return;
-    }
-    setNewEventServices(next);
-    setNewEventData((prev) => ({
-      ...prev,
-      service_type: computeServiceScopeString(next),
-    }));
-  };
-
-  const formatOccasionsTitle = (list) => {
-    if (!list || list.length === 0) return "";
-    if (list.length === 1) return list[0];
-    if (list.length === 2) return `${list[0]} & ${list[1]}`;
-    return `${list.slice(0, -1).join(", ")} & ${list[list.length - 1]}`;
-  };
-
-  const handleDaysCountChange = (num) => {
-    const count = Math.max(1, Math.min(30, Number(num) || 1));
-    setEventDaysCount(count);
-    const nextDates = [...multiEventDates];
-    const baseDateStr = nextDates[0] || new Date().toISOString().split("T")[0];
-    const baseDate = new Date(baseDateStr + (baseDateStr.includes("T") ? "" : "T00:00:00"));
-
-    while (nextDates.length < count) {
-      const idx = nextDates.length;
-      if (!isNaN(baseDate.getTime())) {
-        const d = new Date(baseDate.getTime() + idx * 86400000);
-        nextDates.push(d.toISOString().split("T")[0]);
-      } else {
-        nextDates.push("");
+  const handleAddProgram = () => {
+    const usedNames = programs.map((p) => p.name);
+    const nextPreset = PROGRAM_PRESETS.find((n) => !usedNames.includes(n)) || `Program ${programs.length + 1}`;
+    const lastDate = programs[programs.length - 1]?.date;
+    let nextDateStr = new Date().toISOString().split("T")[0];
+    if (lastDate) {
+      const d = new Date(lastDate + (lastDate.includes("T") ? "" : "T00:00:00"));
+      if (!isNaN(d.getTime())) {
+        nextDateStr = new Date(d.getTime() + 86400000).toISOString().split("T")[0];
       }
     }
-    setMultiEventDates(nextDates.slice(0, count));
+    setPrograms((prev) => [
+      ...prev,
+      {
+        id: `prog_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        name: nextPreset,
+        date: nextDateStr,
+        venue: prev[0]?.venue || "Karachi, Pakistan",
+        services: {
+          photography: true,
+          videography: false,
+          drone: false,
+        },
+      },
+    ]);
   };
 
-  const handleToggleOccasion = (occ) => {
-    let next;
-    if (selectedOccasions.includes(occ)) {
-      next = selectedOccasions.filter((o) => o !== occ);
-    } else {
-      next = [...selectedOccasions, occ];
-    }
-    setSelectedOccasions(next);
-    const joined = formatOccasionsTitle(next);
-    setNewEventData((prev) => ({
-      ...prev,
-      event_title: joined,
-    }));
+  const handleRemoveProgram = (idx) => {
+    if (programs.length <= 1) return;
+    setPrograms((prev) => prev.filter((_, i) => i !== idx));
+  };
 
-    if (next.length > 0 && next.length !== eventDaysCount) {
-      handleDaysCountChange(next.length);
-    }
+  const handleUpdateProgram = (idx, field, value) => {
+    setPrograms((prev) => {
+      const updated = [...prev];
+      updated[idx] = { ...updated[idx], [field]: value };
+      return updated;
+    });
+  };
+
+  const handleToggleProgramService = (idx, serviceKey) => {
+    setPrograms((prev) => {
+      const updated = [...prev];
+      const curr = updated[idx].services || { photography: true, videography: false, drone: false };
+      updated[idx] = {
+        ...updated[idx],
+        services: {
+          ...curr,
+          [serviceKey]: !curr[serviceKey],
+        },
+      };
+      return updated;
+    });
   };
 
   const handleQuickPaymentPreset = (type) => {
@@ -175,53 +176,38 @@ export default function AdminEventsBudgetPage() {
     }));
   };
 
-  const handleAddDay = () => {
-    handleDaysCountChange(Math.min(30, eventDaysCount + 1));
-  };
-
-  const handleOpenNewEventModal = () => {
+  const handleResetNewEventForm = () => {
     const todayStr = new Date().toISOString().split("T")[0];
     const initialInv = `INV-${new Date().getFullYear()}-${String(Math.floor(1 + Math.random() * 9999)).padStart(4, "0")}`;
-    setSelectedOccasions(["Barat"]);
-    setEventDaysCount(1);
-    setMultiEventDates([todayStr]);
-    setNewEventServices({
-      photography: true,
-      videography: true,
-      drone: false,
-      album: false,
-    });
     setNewEventData({
       client_name: "",
       client_phone: "",
-      client_email: "",
-      event_title: "Barat",
-      event_date: todayStr,
-      event_location: "Karachi, Pakistan",
-      service_type: "Photography & Videography Services",
       total_amount: "",
       paid_amount: "",
       payment_method: "Cash",
       invoice_no: initialInv,
       notes: "",
     });
-    setNewEventModalOpen(true);
+    setHasGlobalAlbum(false);
+    setPrograms([
+      {
+        id: "prog_1",
+        name: "Barat",
+        date: todayStr,
+        venue: "Karachi, Pakistan",
+        services: {
+          photography: true,
+          videography: true,
+          drone: false,
+        },
+      },
+    ]);
   };
 
-  const [newEventData, setNewEventData] = useState({
-    client_name: "",
-    client_phone: "",
-    client_email: "",
-    event_title: "",
-    event_date: new Date().toISOString().split("T")[0],
-    event_location: "Karachi, Pakistan",
-    service_type: "Photography & Videography Services",
-    total_amount: "",
-    paid_amount: "",
-    payment_method: "Cash",
-    invoice_no: "",
-    notes: "",
-  });
+  const handleOpenNewEventModal = () => {
+    handleResetNewEventForm();
+    setNewEventModalOpen(true);
+  };
 
   // History Drawer Modal state
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -253,6 +239,34 @@ export default function AdminEventsBudgetPage() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // Lock background page scroll whenever any modal is open
+  useEffect(() => {
+    const isAnyModalOpen =
+      newEventModalOpen ||
+      paymentModalOpen ||
+      historyModalOpen ||
+      shootDetailsModalOpen ||
+      completeDetailsModalOpen;
+
+    if (isAnyModalOpen) {
+      const prevBodyOverflow = document.body.style.overflow;
+      const prevHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = "hidden";
+      document.documentElement.style.overflow = "hidden";
+
+      return () => {
+        document.body.style.overflow = prevBodyOverflow || "";
+        document.documentElement.style.overflow = prevHtmlOverflow || "";
+      };
+    }
+  }, [
+    newEventModalOpen,
+    paymentModalOpen,
+    historyModalOpen,
+    shootDetailsModalOpen,
+    completeDetailsModalOpen,
+  ]);
 
   // Filter out any fake demo/auto-generated events
   const cleanEventsList = (list) => {
@@ -405,27 +419,66 @@ export default function AdminEventsBudgetPage() {
       return;
     }
 
-    const total = Number(newEventData.total_amount || 0);
-    const paid = Number(newEventData.paid_amount || 0);
-
-    if (total <= 0) {
-      showToast("Please enter a valid total deal amount", "error");
-      return;
-    }
+    const total = Math.max(0, Number(newEventData.total_amount || 0));
+    const paid = Math.max(0, Number(newEventData.paid_amount || 0));
 
     setSubmittingNewEvent(true);
     try {
-      const validDates = multiEventDates.filter(Boolean);
-      const primaryDate = validDates[0] || newEventData.event_date || new Date().toISOString().split("T")[0];
+      const validDates = programs.map((p) => p.date).filter(Boolean);
+      const primaryDate = validDates[0] || new Date().toISOString().split("T")[0];
       const datesMeta = validDates.length > 0 ? `[DATES:${validDates.join(",")}] ` : "";
-      const durLabel = validDates.length > 1 ? `Duration: ${validDates.length} Days | ` : "Duration: 1 Day | ";
-      const finalService = newEventData.service_type || computeServiceScopeString(newEventServices);
-      const notesPayload = `${datesMeta}${durLabel}${newEventData.notes || ""}`;
+      const durLabel = programs.length > 1 ? `Duration: ${programs.length} Days | ` : "Duration: 1 Day | ";
+
+      // Build eventTitle from program names
+      const progNames = programs.map((p) => (p.name || "").trim()).filter(Boolean);
+      let eventTitle = "Wedding Event";
+      if (progNames.length === 1) {
+        eventTitle = progNames[0];
+      } else if (progNames.length === 2) {
+        eventTitle = `${progNames[0]} & ${progNames[1]}`;
+      } else if (progNames.length > 2) {
+        eventTitle = `${progNames.slice(0, -1).join(", ")} & ${progNames[progNames.length - 1]}`;
+      }
+
+      // Collect all services used across all programs + global album
+      const allServicesSet = new Set();
+      programs.forEach((p) => {
+        if (p.services?.photography) allServicesSet.add("Photography");
+        if (p.services?.videography) allServicesSet.add("Videography");
+        if (p.services?.drone) allServicesSet.add("Drone Cinema");
+      });
+      if (hasGlobalAlbum) allServicesSet.add("Luxury Album");
+
+      let serviceScopeStr = "Photography Services";
+      const sArr = Array.from(allServicesSet);
+      if (sArr.length === 1) serviceScopeStr = `${sArr[0]} Services`;
+      else if (sArr.length === 2) serviceScopeStr = `${sArr[0]} & ${sArr[1]} Services`;
+      else if (sArr.length > 2) serviceScopeStr = `${sArr.slice(0, -1).join(", ")} & ${sArr[sArr.length - 1]} Services`;
+
+      // Programs breakdown summary
+      const programsSummary = programs.map((p, i) => {
+        const s = [];
+        if (p.services?.photography) s.push("Photo");
+        if (p.services?.videography) s.push("Video");
+        if (p.services?.drone) s.push("Drone");
+        return `Day ${i + 1} (${p.name || "Event"}): ${p.date || "TBD"} @ ${p.venue || "Venue"} [${s.join("+") || "None"}]`;
+      }).join(" | ");
+
+      const albumMeta = hasGlobalAlbum ? " | Album: Included" : "";
+      const notesPayload = `${datesMeta}${durLabel}${programsSummary}${albumMeta}${newEventData.notes ? ` | ${newEventData.notes}` : ""}`;
 
       const payload = {
-        ...newEventData,
-        service_type: finalService,
+        client_name: newEventData.client_name.trim(),
+        client_phone: newEventData.client_phone?.trim() || "",
+        client_email: "",
+        event_title: eventTitle,
         event_date: primaryDate,
+        event_location: programs[0]?.venue?.trim() || "Karachi, Pakistan",
+        service_type: serviceScopeStr,
+        total_amount: total,
+        paid_amount: paid,
+        payment_method: newEventData.payment_method || "Cash",
+        invoice_no: newEventData.invoice_no || `INV-${new Date().getFullYear()}-${String(Math.floor(1 + Math.random() * 9999)).padStart(4, "0")}`,
         notes: notesPayload,
       };
 
@@ -437,7 +490,7 @@ export default function AdminEventsBudgetPage() {
 
       const data = await res.json().catch(() => ({}));
       const remaining = Math.max(0, total - paid);
-      const status = paid <= 0 ? "UNPAID" : remaining <= 0 ? "FULLY PAID" : "PARTIALLY PAID";
+      const status = paid <= 0 ? "UNPAID" : remaining <= 0 && total > 0 ? "PAID" : "PARTIALLY PAID";
 
       const newEvt = data?.event || {
         id: `evt_${Date.now()}`,
@@ -451,7 +504,7 @@ export default function AdminEventsBudgetPage() {
             id: `pay_init_${Date.now()}`,
             amount: paid,
             payment_date: primaryDate,
-            payment_method: newEventData.payment_method,
+            payment_method: newEventData.payment_method || "Cash",
             notes: "Initial Advance / Booking Deposit",
           }
         ] : [],
@@ -461,29 +514,7 @@ export default function AdminEventsBudgetPage() {
       updateLocalEvents(updated);
       setNewEventModalOpen(false);
       showToast(`Event for ${newEvt.client_name} booked successfully!`);
-      setNewEventData({
-        client_name: "",
-        client_phone: "",
-        client_email: "",
-        event_title: "Barat",
-        event_date: new Date().toISOString().split("T")[0],
-        event_location: "Karachi, Pakistan",
-        service_type: "Photography & Videography Services",
-        total_amount: "",
-        paid_amount: "",
-        payment_method: "Cash",
-        invoice_no: "",
-        notes: "",
-      });
-      setSelectedOccasions(["Barat"]);
-      setNewEventServices({
-        photography: true,
-        videography: true,
-        drone: false,
-        album: false,
-      });
-      setEventDaysCount(1);
-      setMultiEventDates([new Date().toISOString().split("T")[0]]);
+      handleResetNewEventForm();
     } catch {
       showToast("Event saved successfully.", "success");
     } finally {
@@ -1780,8 +1811,20 @@ export default function AdminEventsBudgetPage() {
       {/* MODAL 2: BOOK EVENT (2-Column Responsive, Multi-Occasion, Multi-Services & Dynamic Days) */}
       {/* ========================================================================= */}
       {newEventModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden overscroll-none"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setNewEventModalOpen(false);
+          }}
+          onWheel={(e) => {
+            if (e.target === e.currentTarget) e.preventDefault();
+          }}
+        >
+          <form
+            onSubmit={handleCreateNewEvent}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col h-[90vh] sm:h-[86vh] max-h-[90vh] sm:max-h-[86vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          >
             {/* Pinned Header */}
             <div className="flex items-center justify-between border-b border-white/10 px-4 sm:px-6 py-3.5 shrink-0 bg-[#161616]">
               <div className="flex items-center gap-2.5">
@@ -1806,527 +1849,412 @@ export default function AdminEventsBudgetPage() {
               </button>
             </div>
 
-            {/* Scrollable Form Body with 2-Column Grid */}
-            <form onSubmit={handleCreateNewEvent} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 touch-pan-y overscroll-contain">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-                  {/* LEFT COLUMN: Client Details, Occasions & Services */}
-                  <div className="space-y-4">
-                    {/* 1. Client Information */}
-                    <div className="p-3.5 bg-[#181818] border border-white/10 rounded-xl space-y-3">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                        <User className="w-3.5 h-3.5" />
-                        <span>1. Client Information</span>
-                      </span>
+            {/* Scrollable Form Body */}
+            <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4 overscroll-contain touch-pan-y [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent">
+              {/* 1. Client Information (Only 2 Fields - Name & Phone) */}
+              <div className="p-4 bg-[#181818] border border-white/10 rounded-xl space-y-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5" />
+                  <span>Client Information</span>
+                </span>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                      Client Name <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newEventData.client_name}
+                      onChange={(e) => setNewEventData({ ...newEventData, client_name: e.target.value })}
+                      placeholder="e.g. Farhan &amp; Ayesha Wedding"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                      Phone Number <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={newEventData.client_phone}
+                      onChange={(e) => setNewEventData({ ...newEventData, client_phone: e.target.value })}
+                      placeholder="0300-1234567"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 2. Global Package Inclusion: Luxury Printed Album (Common for Entire Event) */}
+              <div className="p-3.5 bg-[#181818] border border-white/10 rounded-xl flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-all ${
+                    hasGlobalAlbum ? "bg-accent-gold text-bg-primary border-accent-gold" : "bg-[#141414] text-text-muted border-white/10"
+                  }`}>
+                    <BookOpen className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-white block">
+                      Printed Heirloom Album
+                    </span>
+                    <span className="text-[11px] text-text-muted block">
+                      Common printed album for the overall booking package
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setHasGlobalAlbum(!hasGlobalAlbum)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    hasGlobalAlbum
+                      ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
+                      : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                  }`}
+                >
+                  {hasGlobalAlbum ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      <span>Album Included</span>
+                    </>
+                  ) : (
+                    <span>+ Add Album</span>
+                  )}
+                </button>
+              </div>
+
+              {/* 3. Event Programs / Days List (Per-Program Specific Scope & Venue) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
+                    <CalendarDays className="w-3.5 h-3.5" />
+                    <span>Event Programs ({programs.length})</span>
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={handleAddProgram}
+                    className="px-3 py-1.5 rounded-xl bg-accent-gold/15 border border-accent-gold/40 hover:bg-accent-gold/25 text-accent-gold text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Program / Day</span>
+                  </button>
+                </div>
+
+                {programs.map((prog, idx) => (
+                  <div
+                    key={prog.id || idx}
+                    className="p-4 bg-[#181818] border border-white/10 rounded-2xl space-y-3.5 shadow-md relative group hover:border-white/20 transition-all"
+                  >
+                    {/* Card Top Header */}
+                    <div className="flex items-center justify-between border-b border-white/5 pb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-accent-gold/20 text-accent-gold font-bold text-[10px] flex items-center justify-center font-mono">
+                          {idx + 1}
+                        </span>
+                        <span className="text-xs font-bold text-white uppercase tracking-wider">
+                          Day {idx + 1} Program: <strong className="text-accent-gold font-bold">{prog.name || "Event"}</strong>
+                        </span>
+                      </div>
+
+                      {programs.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveProgram(idx)}
+                          className="p-1 rounded-lg text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
+                          title="Remove this program"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Program Occasion / Name Chips */}
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap mb-2">
+                        {PROGRAM_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => handleUpdateProgram(idx, "name", preset)}
+                            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer ${
+                              prog.name === preset
+                                ? "bg-accent-gold text-bg-primary border-accent-gold font-bold shadow-sm"
+                                : "bg-[#141414] text-text-muted border-white/10 hover:text-white hover:border-white/20"
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={prog.name}
+                        onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
+                        placeholder="Program Name (e.g. Barat, Mehndi, Birthday)"
+                        className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
+                      />
+                    </div>
+
+                    {/* Shoot Date & Venue (Row) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                          Client Name <span className="text-rose-400">*</span>
+                          Shoot Date
                         </label>
                         <input
-                          type="text"
-                          required
-                          value={newEventData.client_name}
-                          onChange={(e) => setNewEventData({ ...newEventData, client_name: e.target.value })}
-                          placeholder="e.g. Farhan &amp; Ayesha Wedding"
-                          className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
+                          type="date"
+                          value={prog.date || ""}
+                          onClick={(e) => {
+                            try {
+                              if (typeof e.target.showPicker === "function") e.target.showPicker();
+                            } catch {}
+                          }}
+                          onChange={(e) => handleUpdateProgram(idx, "date", e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                            Phone / WhatsApp
-                          </label>
-                          <input
-                            type="text"
-                            value={newEventData.client_phone}
-                            onChange={(e) => setNewEventData({ ...newEventData, client_phone: e.target.value })}
-                            placeholder="0300-1234567"
-                            className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all font-mono"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                            Client Email
-                          </label>
-                          <input
-                            type="email"
-                            value={newEventData.client_email}
-                            onChange={(e) => setNewEventData({ ...newEventData, client_email: e.target.value })}
-                            placeholder="client@gmail.com"
-                            className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
-                          />
-                        </div>
-                      </div>
-
                       <div>
                         <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                          Location / Venue
+                          Venue / Location
                         </label>
                         <input
                           type="text"
-                          value={newEventData.event_location}
-                          onChange={(e) => setNewEventData({ ...newEventData, event_location: e.target.value })}
-                          placeholder="Karachi, Pakistan"
-                          className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
+                          value={prog.venue || ""}
+                          onChange={(e) => handleUpdateProgram(idx, "venue", e.target.value)}
+                          placeholder="e.g. Marina Banquet / Home"
+                          className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
                         />
                       </div>
                     </div>
 
-                    {/* 2. Occasion / Functions (Multi-Select Chips) */}
-                    <div className="p-3.5 bg-[#181818] border border-white/10 rounded-xl space-y-2.5">
+                    {/* Services for THIS Specific Program (Photo, Video, Drone) */}
+                    <div className="pt-2 border-t border-white/5 space-y-1.5">
                       <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>2. Event Functions (Multi-Select)</span>
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-accent-gold block">
+                          Services for {prog.name || `Day ${idx + 1}`}:
                         </label>
                         <span className="text-[10px] text-text-muted">Select 1 or more</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {OCCASION_PRESETS.map((occ) => {
-                          const isSelected = selectedOccasions.includes(occ);
-                          return (
-                            <button
-                              key={occ}
-                              type="button"
-                              onClick={() => handleToggleOccasion(occ)}
-                              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                                isSelected
-                                  ? "bg-accent-gold text-bg-primary border-accent-gold font-bold shadow-sm"
-                                  : "bg-[#141414] text-text-muted border-white/10 hover:text-white hover:border-white/20"
-                              }`}
-                            >
-                              <span>{occ}</span>
-                              {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleProgramService(idx, "photography")}
+                          className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                            prog.services?.photography
+                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
+                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                          }`}
+                        >
+                          <Camera className="w-3.5 h-3.5 shrink-0" />
+                          <span>Photo</span>
+                        </button>
 
-                      <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                          Occasion / Event Title
-                        </label>
-                        <input
-                          type="text"
-                          value={newEventData.event_title}
-                          onChange={(e) => setNewEventData({ ...newEventData, event_title: e.target.value })}
-                          placeholder="e.g. Mayun, Barat &amp; Walima"
-                          className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
-                        />
+                        <button
+                          type="button"
+                          onClick={() => handleToggleProgramService(idx, "videography")}
+                          className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                            prog.services?.videography
+                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
+                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                          }`}
+                        >
+                          <Film className="w-3.5 h-3.5 shrink-0" />
+                          <span>Video</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleProgramService(idx, "drone")}
+                          className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                            prog.services?.drone
+                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
+                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                          }`}
+                        >
+                          <Compass className="w-3.5 h-3.5 shrink-0" />
+                          <span>Drone</span>
+                        </button>
                       </div>
                     </div>
+                  </div>
+                ))}
+              </div>
 
-                    {/* 3. Service Scope (Multi-Select: Photography, Videography, Drone, Album) */}
-                    <div className="p-3.5 bg-[#181818] border border-white/10 rounded-xl space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                          <Camera className="w-3.5 h-3.5" />
-                          <span>3. Service Scope (Multi-Select)</span>
-                        </label>
-                        <span className="text-[10px] text-text-muted">Same as Invoice</span>
-                      </div>
+              {/* 4. Overall Pricing & Payment */}
+              <div className="p-4 bg-[#181818] border border-white/10 rounded-xl space-y-3">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
+                  <DollarSign className="w-3.5 h-3.5" />
+                  <span>Overall Pricing &amp; Payment</span>
+                </span>
 
-                      {/* 4 Multi-Select Buttons in 2x2 Grid with Bright Gold active state */}
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleEventService("photography")}
-                          className={`flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
-                            newEventServices.photography
-                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                          }`}
-                        >
-                          <Camera className="w-4 h-4 shrink-0" />
-                          <span className="truncate">Photography</span>
-                        </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                      Total Deal Amount <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newEventData.total_amount}
+                        onChange={(e) => setNewEventData({ ...newEventData, total_amount: e.target.value })}
+                        placeholder="150000"
+                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                      />
+                    </div>
+                  </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleToggleEventService("videography")}
-                          className={`flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
-                            newEventServices.videography
-                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                          }`}
-                        >
-                          <Film className="w-4 h-4 shrink-0" />
-                          <span className="truncate">Videography</span>
-                        </button>
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                      Advance Received <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newEventData.paid_amount}
+                        onChange={(e) => setNewEventData({ ...newEventData, paid_amount: e.target.value })}
+                        placeholder="0"
+                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleToggleEventService("drone")}
-                          className={`flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
-                            newEventServices.drone
-                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                          }`}
-                        >
-                          <Compass className="w-4 h-4 shrink-0" />
-                          <span className="truncate">Drone</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleEventService("album")}
-                          className={`flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
-                            newEventServices.album
-                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                          }`}
-                        >
-                          <BookOpen className="w-4 h-4 shrink-0" />
-                          <span className="truncate">Album</span>
-                        </button>
-                      </div>
-
-                      <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px]">
-                        <span className="text-text-muted">Selected Scope:</span>
-                        <span className="text-accent-gold font-semibold truncate max-w-[240px]">
-                          {computeServiceScopeString(newEventServices)}
+                {/* Balance Box with Presets */}
+                <div className="p-3 bg-[#141414] border border-accent-gold/30 rounded-xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[9.5px] uppercase font-bold tracking-widest text-text-muted block">
+                        Remaining Balance Due
+                      </span>
+                      <span className="text-base font-bold text-accent-gold font-mono">
+                        Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}
+                      </span>
+                    </div>
+                    <div>
+                      {Number(newEventData.paid_amount || 0) <= 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">
+                          100% Unpaid
                         </span>
-                      </div>
+                      ) : Number(newEventData.paid_amount || 0) >= Number(newEventData.total_amount || 0) && Number(newEventData.total_amount || 0) > 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
+                          Paid in Full
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold">
+                          Partial Due
+                        </span>
+                      )}
                     </div>
                   </div>
 
-                  {/* RIGHT COLUMN: Total Days, Dynamic Dates, Financials & Payment */}
-                  <div className="space-y-4">
-                    {/* 4. Total Event Days & Dynamic Dates */}
-                    <div className="p-3.5 bg-[#181818] border border-white/10 rounded-xl space-y-3">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                          <CalendarDays className="w-3.5 h-3.5" />
-                          <span>4. Shoot Days ({eventDaysCount})</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={handleAddDay}
-                          className="px-2.5 py-1 rounded-lg bg-accent-gold/15 border border-accent-gold/30 hover:bg-accent-gold/25 text-accent-gold text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Add Day</span>
-                        </button>
-                      </div>
-
-                      {/* Preset Days & Stepper */}
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        {[1, 2, 3, 4, 5].map((d) => (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => handleDaysCountChange(d)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer ${
-                              eventDaysCount === d
-                                ? "bg-accent-gold text-bg-primary border-accent-gold shadow-sm"
-                                : "bg-[#141414] border-white/10 text-text-muted hover:text-white"
-                            }`}
-                          >
-                            {d} {d === 1 ? "Day" : "Days"}
-                          </button>
-                        ))}
-
-                        {/* Stepper for 6, 7, 8, 9, 10+ */}
-                        <div className="flex items-center border border-white/10 rounded-lg overflow-hidden bg-[#141414] ml-auto">
-                          <button
-                            type="button"
-                            onClick={() => handleDaysCountChange(Math.max(1, eventDaysCount - 1))}
-                            disabled={eventDaysCount <= 1}
-                            className="px-2 py-1 text-text-muted hover:text-white hover:bg-white/5 disabled:opacity-30 cursor-pointer"
-                            title="Decrease Days"
-                          >
-                            <Minus className="w-3 h-3" />
-                          </button>
-                          <input
-                            type="number"
-                            min="1"
-                            max="30"
-                            value={eventDaysCount}
-                            onChange={(e) => handleDaysCountChange(e.target.value)}
-                            className="w-8 text-center bg-transparent text-[11px] font-bold text-accent-gold font-mono focus:outline-none"
-                            title="Total Days"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleDaysCountChange(Math.min(30, eventDaysCount + 1))}
-                            className="px-2 py-1 text-text-muted hover:text-white hover:bg-white/5 cursor-pointer"
-                            title="Increase Days"
-                          >
-                            <Plus className="w-3 h-3" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Dynamic Date Pickers List with Matched Occasion Labels */}
-                      <div className="space-y-2 pt-1 max-h-52 overflow-y-auto pr-1">
-                        {multiEventDates.map((dVal, idx) => {
-                          const dObj = formatEventDateWithDay(dVal);
-                          const matchedOcc = selectedOccasions[idx] || (selectedOccasions.length > 0 && idx === 0 ? selectedOccasions[0] : null);
-                          const labelTitle = matchedOcc ? `Day ${idx + 1} (${matchedOcc})` : `Day ${idx + 1} Shoot Date`;
-
-                          return (
-                            <div
-                              key={idx}
-                              onClick={(e) => {
-                                const input = e.currentTarget.querySelector('input[type="date"]');
-                                if (input) {
-                                  input.focus();
-                                  try {
-                                    if (typeof input.showPicker === "function") input.showPicker();
-                                  } catch {}
-                                }
-                              }}
-                              className="bg-[#141414] border border-white/10 rounded-xl p-2.5 space-y-1.5 hover:border-accent-gold/40 transition-all cursor-pointer group"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1">
-                                  <Calendar className="w-3 h-3 text-accent-gold/80" />
-                                  <span>{labelTitle}:</span>
-                                </span>
-                                {dVal ? (
-                                  <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 px-1.5 py-0.5 rounded font-mono">
-                                    {dObj.date} {dObj.weekday ? `(${dObj.weekday.slice(0, 3)})` : ""}
-                                  </span>
-                                ) : (
-                                  <span className="text-[9.5px] text-text-muted/60 italic">
-                                    Click to pick date
-                                  </span>
-                                )}
-                              </div>
-                              <input
-                                type="date"
-                                required
-                                value={dVal || ""}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  try {
-                                    if (typeof e.target.showPicker === "function") e.target.showPicker();
-                                  } catch {}
-                                }}
-                                onFocus={(e) => {
-                                  try {
-                                    if (typeof e.target.showPicker === "function") e.target.showPicker();
-                                  } catch {}
-                                }}
-                                onChange={(e) => {
-                                  const updated = [...multiEventDates];
-                                  updated[idx] = e.target.value;
-                                  setMultiEventDates(updated);
-                                }}
-                                className="w-full bg-[#101010] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* 5. Payment & Balance Financials */}
-                    <div className="p-3.5 bg-[#181818] border border-white/10 rounded-xl space-y-3">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                        <DollarSign className="w-3.5 h-3.5" />
-                        <span>5. Payment &amp; Balance (PKR)</span>
-                      </span>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                            Total Deal Amount <span className="text-rose-400">*</span>
-                          </label>
-                          <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
-                            <input
-                              type="number"
-                              required
-                              min="1"
-                              value={newEventData.total_amount}
-                              onChange={(e) => setNewEventData({ ...newEventData, total_amount: e.target.value })}
-                              placeholder="25000"
-                              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
-                            />
-                          </div>
-                        </div>
-
-                        <div>
-                          <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                            Advance Received
-                          </label>
-                          <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
-                            <input
-                              type="number"
-                              min="0"
-                              value={newEventData.paid_amount}
-                              onChange={(e) => setNewEventData({ ...newEventData, paid_amount: e.target.value })}
-                              placeholder="0"
-                              className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Balance Box with Presets */}
-                      <div className="p-3 bg-[#141414] border border-accent-gold/30 rounded-xl space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <span className="text-[9.5px] uppercase font-bold tracking-widest text-text-muted block">
-                              Remaining Balance Due
-                            </span>
-                            <span className="text-base font-bold text-accent-gold font-mono">
-                              Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}
-                            </span>
-                          </div>
-                          <div>
-                            {Number(newEventData.paid_amount || 0) <= 0 ? (
-                              <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">
-                                100% Unpaid
-                              </span>
-                            ) : Number(newEventData.paid_amount || 0) >= Number(newEventData.total_amount || 0) && Number(newEventData.total_amount || 0) > 0 ? (
-                              <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
-                                Paid in Full
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold">
-                                Partial Due
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* 3 Quick Preset Buttons */}
-                        <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-white/5">
-                          <button
-                            type="button"
-                            onClick={() => handleQuickPaymentPreset("unpaid")}
-                            className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
-                          >
-                            All Unpaid
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleQuickPaymentPreset("half")}
-                            className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
-                          >
-                            50% Adv
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleQuickPaymentPreset("full")}
-                            className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
-                          >
-                            Paid in Full
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Payment Method & Invoice # */}
-                      <div className="space-y-2 pt-1">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
-                          Advance Payment Method
-                        </label>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {[
-                            { key: "Cash", label: "Cash" },
-                            { key: "Bank Transfer", label: "Bank" },
-                            { key: "JazzCash / EasyPaisa", label: "Jazz / Easy" },
-                            { key: "Online Payment", label: "Online" },
-                            { key: "Cheque", label: "Cheque" },
-                          ].map((m) => (
-                            <button
-                              key={m.key}
-                              type="button"
-                              onClick={() => setNewEventData({ ...newEventData, payment_method: m.key })}
-                              className={`px-2 py-1 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer text-center ${
-                                newEventData.payment_method === m.key
-                                  ? "bg-accent-gold text-bg-primary border-accent-gold shadow-sm font-bold"
-                                  : "bg-[#141414] text-text-muted border-white/10 hover:border-white/25 hover:text-white"
-                              }`}
-                            >
-                              {m.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                          Invoice # (Optional)
-                        </label>
-                        <input
-                          type="text"
-                          value={newEventData.invoice_no}
-                          onChange={(e) => setNewEventData({ ...newEventData, invoice_no: e.target.value })}
-                          placeholder="e.g. INV-2026-0042"
-                          className="w-full px-3 py-1.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all font-mono"
-                        />
-                      </div>
-                    </div>
+                  {/* 3 Quick Preset Buttons */}
+                  <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-white/5">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickPaymentPreset("unpaid")}
+                      className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
+                    >
+                      All Unpaid
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickPaymentPreset("half")}
+                      className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
+                    >
+                      50% Adv
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickPaymentPreset("full")}
+                      className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
+                    >
+                      Paid in Full
+                    </button>
                   </div>
                 </div>
 
-                {/* Internal Booking Notes (Bottom Row) */}
-                <div className="mt-4 pt-3 border-t border-white/5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                    Internal Booking Notes &amp; Logistics (Optional)
+                {/* Payment Method: Sirf Cash ya Online */}
+                <div className="pt-1 space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
+                    Payment Method
                   </label>
-                  <textarea
-                    rows="2"
-                    value={newEventData.notes}
-                    onChange={(e) => setNewEventData({ ...newEventData, notes: e.target.value })}
-                    placeholder="Add specific requirements, shoot timings, crew details..."
-                    className="w-full px-3.5 py-2 rounded-xl bg-[#181818] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all resize-none"
-                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { key: "Cash", label: "💵 Cash" },
+                      { key: "Online", label: "💳 Online Transfer" },
+                    ].map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        onClick={() => setNewEventData({ ...newEventData, payment_method: m.key })}
+                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
+                          (newEventData.payment_method || "Cash") === m.key
+                            ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
+                            : "bg-[#141414] text-text-muted border-white/10 hover:border-white/25 hover:text-white"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
+            </div>
 
-              {/* Pinned Footer (ALWAYS VISIBLE - NEVER CUT OFF) */}
-              <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-t border-white/10 shrink-0 bg-[#161616]">
-                <div className="text-xs">
-                  {Number(newEventData.total_amount) > 0 ? (
-                    <div className="flex items-center gap-2">
-                      <span className="text-text-muted">Total: <strong className="text-white font-mono">Rs {Number(newEventData.total_amount).toLocaleString()}</strong></span>
-                      <span className="text-white/20">|</span>
-                      <span className="text-text-muted">
-                        Due: <strong className="text-amber-300 font-mono">Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}</strong>
-                      </span>
-                    </div>
+            {/* Pinned Footer (ALWAYS VISIBLE - NEVER CUT OFF) */}
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-t border-white/10 shrink-0 bg-[#161616]">
+              <div className="text-xs">
+                {Number(newEventData.total_amount) > 0 ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-text-muted">Total: <strong className="text-white font-mono">Rs {Number(newEventData.total_amount).toLocaleString()}</strong></span>
+                    <span className="text-white/20">|</span>
+                    <span className="text-text-muted">
+                      Due: <strong className="text-amber-300 font-mono">Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}</strong>
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-text-muted">Enter client name to book</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setNewEventModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingNewEvent}
+                  className="px-5 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
+                >
+                  {submittingNewEvent ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Creating...</span>
+                    </>
                   ) : (
-                    <span className="text-[11px] text-text-muted">Fill required fields to book</span>
+                    <>
+                      <CalendarCheck className="w-4 h-4" />
+                      <span>Confirm Booking</span>
+                    </>
                   )}
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setNewEventModalOpen(false)}
-                    className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingNewEvent}
-                    className="px-5 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
-                  >
-                    {submittingNewEvent ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        <span>Creating...</span>
-                      </>
-                    ) : (
-                      <>
-                        <CalendarCheck className="w-4 h-4" />
-                        <span>Confirm Booking</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                </button>
               </div>
-            </form>
-          </div>
+            </div>
+          </form>
         </div>
       )}
 
