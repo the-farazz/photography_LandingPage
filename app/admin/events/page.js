@@ -57,6 +57,7 @@ export default function AdminEventsBudgetPage() {
 
   // Modals state
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [paymentModalTab, setPaymentModalTab] = useState("payment"); // 'payment' | 'spending'
   const [activeEventForPayment, setActiveEventForPayment] = useState(null);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split("T")[0]);
@@ -236,20 +237,23 @@ export default function AdminEventsBudgetPage() {
 
   const handleOpenSpendingModal = (ev) => {
     setActiveEventForSpending(ev);
+    setActiveEventForPayment(ev);
+    setPaymentModalTab("spending");
     setSpendingAmount(String(getEventSpending(ev) || ""));
     setSpendingModalOpen(true);
   };
 
   const handleSaveSpending = async (e) => {
-    e.preventDefault();
-    if (!activeEventForSpending) return;
+    if (e && e.preventDefault) e.preventDefault();
+    const targetEvent = activeEventForSpending || activeEventForPayment;
+    if (!targetEvent) return;
 
     setSubmittingSpending(true);
     const newSpending = Number(spendingAmount || 0);
-    const evId = activeEventForSpending.id;
+    const evId = targetEvent.id;
 
     try {
-      const oldNotes = String(activeEventForSpending.notes || "");
+      const oldNotes = String(targetEvent.notes || "");
       const cleanNotes = oldNotes.replace(/\[SPENT:[^\]]+\]/g, "").trim();
       const updatedNotes = `${cleanNotes} [SPENT:${newSpending}]`.trim();
 
@@ -283,7 +287,15 @@ export default function AdminEventsBudgetPage() {
         }));
       }
 
-      showToast(`Spending for ${activeEventForSpending.client_name} updated successfully!`);
+      if (activeEventForPayment?.id === evId) {
+        setActiveEventForPayment((prev) => ({
+          ...prev,
+          total_spending: newSpending,
+          notes: updatedNotes,
+        }));
+      }
+
+      showToast(`Spending for ${targetEvent.client_name} updated successfully!`);
       setSpendingModalOpen(false);
       setActiveEventForSpending(null);
     } catch {
@@ -448,8 +460,11 @@ export default function AdminEventsBudgetPage() {
   // 2. Open Payment Modal for an event
   const handleOpenPaymentModal = (event) => {
     setActiveEventForPayment(event);
+    setActiveEventForSpending(event);
+    setPaymentModalTab("payment");
     const rem = Math.max(0, Number(event.remaining_amount ?? (event.total_amount - event.paid_amount)));
     setPaymentAmount(rem > 0 ? String(rem) : "");
+    setSpendingAmount(String(getEventSpending(event) || ""));
     setPaymentDate(new Date().toISOString().split("T")[0]);
     setPaymentMethod("Cash");
     setPaymentNotes("");
@@ -1043,93 +1058,68 @@ export default function AdminEventsBudgetPage() {
       {activeTab === "schedule" ? (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
           {/* Card 1: Upcoming Shoots */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Upcoming Shoots
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-accent-gold/10 border border-accent-gold/20 text-accent-gold flex items-center justify-center">
-                <CalendarDays className="w-4 h-4" />
-              </div>
-            </div>
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+              Upcoming Shoots
+            </span>
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
               {scheduleMetrics.upcomingCount}
             </div>
-            <div className="mt-3 flex items-center gap-1.5 text-[11px] text-emerald-400 font-bold">
+            <div className="mt-2.5 flex items-center gap-1.5 text-[11px] text-emerald-400 font-bold">
               <span>{scheduleMetrics.todayCount} Shooting Today</span>
             </div>
           </div>
 
           {/* Card 2: Shoots This Month */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                This Month
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center">
-                <Calendar className="w-4 h-4" />
-              </div>
-            </div>
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+              This Month
+            </span>
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
               {scheduleMetrics.thisMonthCount}
             </div>
-            <div className="mt-3 text-[11px] text-text-muted">
+            <div className="mt-2.5 text-[11px] text-text-muted">
               Scheduled this month
             </div>
           </div>
 
           {/* Card 3: Next Month */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Next Month
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center">
-                <Clock className="w-4 h-4" />
-              </div>
-            </div>
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+              Next Month
+            </span>
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
               {scheduleMetrics.nextMonthCount}
             </div>
-            <div className="mt-3 text-[11px] text-text-muted">
+            <div className="mt-2.5 text-[11px] text-text-muted">
               Upcoming next month
             </div>
           </div>
 
           {/* Card 4: Total Booked Days */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Total Shoot Dates
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                <Camera className="w-4 h-4" />
-              </div>
-            </div>
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+              Total Shoot Dates
+            </span>
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
               {allShoots.length}
             </div>
-            <div className="mt-3 text-[11px] text-text-muted">
+            <div className="mt-2.5 text-[11px] text-text-muted">
               Total scheduled shoot days
             </div>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
           {/* Card 1: Total Bookings */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Total Bookings
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-accent-gold/10 border border-accent-gold/20 text-accent-gold flex items-center justify-center">
-                <Calendar className="w-4 h-4" />
-              </div>
-            </div>
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+              Total Bookings
+            </span>
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
               {metrics.totalEvents}
             </div>
-            <div className="mt-3 flex items-center gap-1.5 text-[10.5px] text-text-muted flex-wrap">
+            <div className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-text-muted flex-wrap">
               <span className="text-emerald-400 font-bold">{metrics.fullyPaidCount} Paid</span>
               <span>&bull;</span>
               <span className="text-amber-400 font-bold">{metrics.partialCount} Partial</span>
@@ -1139,105 +1129,54 @@ export default function AdminEventsBudgetPage() {
           </div>
 
           {/* Card 2: Total Deal Value */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Total Deal Value
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-                <FileText className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono truncate">
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+              Total Deal Value
+            </span>
+            <div className="text-xl sm:text-2xl font-extrabold text-white font-mono whitespace-nowrap">
               {formatPKR(metrics.totalDealValue)}
             </div>
-            <div className="mt-3 text-[11px] text-text-muted">
+            <div className="mt-2.5 text-[11px] text-text-muted">
               Total client contracts
             </div>
           </div>
 
-          {/* Card 3: Cash Received */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-emerald-500/20 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
-                Cash Received
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-emerald-400 font-mono truncate">
+          {/* Card 3: Cash Received (Clean: No progress underline) */}
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/20 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-2">
+              Cash Received
+            </span>
+            <div className="text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono whitespace-nowrap">
               {formatPKR(metrics.totalPaid)}
             </div>
-            <div className="mt-2.5">
-              <div className="flex justify-between text-[10px] text-text-muted font-bold mb-1">
-                <span>Rate ({metrics.collectionRate}%)</span>
-                <span className="text-rose-400 font-mono">Due: {formatPKR(metrics.totalRemaining)}</span>
-              </div>
-              <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-emerald-400 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, metrics.collectionRate)}%` }}
-                />
-              </div>
+            <div className="mt-2.5 text-[11px] text-text-muted">
+              Collection: <strong className="text-emerald-400 font-mono">{metrics.collectionRate}%</strong>
             </div>
           </div>
 
-          {/* Card 4: Remaining Balance (RED as requested) */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-rose-500/25 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
-                Remaining Balance
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center">
-                <Clock className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-rose-400 font-mono truncate">
+          {/* Card 4: Remaining Balance (RED) */}
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-rose-500/25 relative shadow-lg">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400 block mb-2">
+              Remaining Balance
+            </span>
+            <div className="text-xl sm:text-2xl font-extrabold text-rose-400 font-mono whitespace-nowrap">
               {formatPKR(metrics.totalRemaining)}
             </div>
-            <div className="mt-3 text-[11px] text-text-muted">
+            <div className="mt-2.5 text-[11px] text-text-muted">
               Pending collection
             </div>
           </div>
 
-          {/* Card 5: Total Spending (Team & Shoot Costs) */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-amber-500/20 relative overflow-hidden shadow-lg">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-                Total Spending
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center">
-                <Users className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-amber-300 font-mono truncate">
-              {formatPKR(metrics.totalSpending)}
-            </div>
-            <div className="mt-3 text-[11px] text-text-muted truncate">
-              Team &amp; shoot expenses
-            </div>
-          </div>
-
-          {/* Card 6: Real Net Revenue (Your Pocket Profit!) */}
-          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-3.5 sm:p-5 border border-accent-gold/40 relative overflow-hidden shadow-xl">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Net Revenue</span>
-              </span>
-              <div className="w-8 h-8 rounded-lg bg-accent-gold/20 border border-accent-gold/40 text-accent-gold flex items-center justify-center shadow-sm">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-accent-gold font-mono truncate">
+          {/* Card 5: Real Net Revenue (Includes Team Spend) */}
+          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 border border-accent-gold/40 relative shadow-xl">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold block mb-2">
+              Net Revenue
+            </span>
+            <div className="text-xl sm:text-2xl font-extrabold text-accent-gold font-mono whitespace-nowrap">
               {formatPKR(metrics.netRevenue)}
             </div>
-            <div className="mt-3 text-[11px] text-accent-warm font-medium flex items-center justify-between">
-              <span>Real Profit</span>
-              <span className="px-1.5 py-0.5 rounded bg-accent-gold/20 text-[10px] font-bold font-mono">
-                {metrics.profitMargin}% Margin
-              </span>
+            <div className="mt-2.5 text-[11px] text-text-muted font-medium">
+              Team Spent: <strong className="text-white font-mono">{formatPKR(metrics.totalSpending)}</strong>
             </div>
           </div>
         </div>
@@ -1586,15 +1525,13 @@ export default function AdminEventsBudgetPage() {
           ) : (
             <div className="overflow-x-auto touch-pan-x">
               <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to see all financial columns</div>
-              <table className="w-full min-w-[780px] text-left text-xs border-collapse">
+              <table className="w-full min-w-[650px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
                     <th className="px-5 py-3.5">Client</th>
                     <th className="px-4 py-3.5">Booking Date</th>
                     <th className="px-4 py-3.5 text-right">Deal Total</th>
                     <th className="px-4 py-3.5 text-right">Paid</th>
-                    <th className="px-4 py-3.5 text-right">Team Spent</th>
-                    <th className="px-4 py-3.5 text-right">Net Profit</th>
                     <th className="px-4 py-3.5 text-right">Remaining</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -1604,9 +1541,6 @@ export default function AdminEventsBudgetPage() {
                     const total = Number(evt.total_amount || 0);
                     const paid = Number(evt.paid_amount || 0);
                     const remaining = Math.max(0, total - paid);
-                    const spent = getEventSpending(evt);
-                    const netProfit = total - spent;
-                    const percent = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
                     const isFullyPaid = remaining <= 0;
 
                     return (
@@ -1643,11 +1577,10 @@ export default function AdminEventsBudgetPage() {
                           </div>
                         </td>
 
-                        {/* 2. Booking Date (Clean: Date only, venue in Details) */}
+                        {/* 2. Booking Date (Clean: No calendar icon) */}
                         <td className="px-4 py-4 whitespace-nowrap">
-                          <span className="font-bold text-white text-xs font-mono flex items-center gap-1.5">
-                            <Calendar className="w-3 h-3 text-accent-gold/70" />
-                            <span>{formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}</span>
+                          <span className="font-bold text-white text-xs font-mono">
+                            {formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}
                           </span>
                         </td>
 
@@ -1656,56 +1589,16 @@ export default function AdminEventsBudgetPage() {
                           {formatPKR(total)}
                         </td>
 
-                        {/* 4. Paid */}
-                        <td className="px-4 py-4 text-right whitespace-nowrap">
-                          <div className="flex flex-col items-end">
-                            <span className={`font-mono text-sm font-extrabold ${paid > 0 ? "text-emerald-400" : "text-text-muted"}`}>
-                              {formatPKR(paid)}
-                            </span>
-                            {paid > 0 && total > 0 && (
-                              <div className="w-16 h-1 bg-white/10 rounded-full mt-1.5 overflow-hidden">
-                                <div
-                                  className="h-full bg-emerald-400 rounded-full"
-                                  style={{ width: `${percent}%` }}
-                                />
-                              </div>
-                            )}
-                          </div>
+                        {/* 4. Paid (Clean: No progress bar underline) */}
+                        <td className="px-4 py-4 text-right whitespace-nowrap font-mono text-sm font-extrabold text-emerald-400">
+                          {formatPKR(paid)}
                         </td>
 
-                        {/* Team Spent (Editable) */}
-                        <td className="px-4 py-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenSpendingModal(evt)}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141414] hover:bg-white/10 border border-white/10 hover:border-accent-gold/40 transition-all font-mono text-xs cursor-pointer group"
-                            title="Click to record or edit team expenses"
-                          >
-                            <span className={spent > 0 ? "text-rose-300 font-bold" : "text-text-muted/60"}>
-                              {spent > 0 ? formatPKR(spent) : "+ Set Spend"}
-                            </span>
-                            <Pencil className="w-2.5 h-2.5 text-text-muted group-hover:text-accent-gold transition-colors" />
-                          </button>
-                        </td>
-
-                        {/* Net Profit (Real Revenue) */}
-                        <td className="px-4 py-4 text-right whitespace-nowrap">
-                          <div className="flex flex-col items-end">
-                            <span className={`font-mono text-sm font-extrabold ${netProfit >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
-                              {formatPKR(netProfit)}
-                            </span>
-                            <span className="text-[9.5px] text-accent-warm/70 font-mono">
-                              {total > 0 ? `${Math.round((netProfit / total) * 100)}% margin` : "0%"}
-                            </span>
-                          </div>
-                        </td>
-
-                        {/* 5. Remaining Due (Red as requested) */}
+                        {/* 5. Remaining Due (Red, No icon) */}
                         <td className="px-4 py-4 text-right whitespace-nowrap font-bold">
                           {isFullyPaid ? (
-                            <span className="text-emerald-400 font-semibold text-xs inline-flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                              <span>Cleared</span>
+                            <span className="text-emerald-400 font-semibold text-xs">
+                              Cleared
                             </span>
                           ) : (
                             <span className="text-rose-400 font-extrabold font-mono text-sm">
@@ -1717,17 +1610,14 @@ export default function AdminEventsBudgetPage() {
                         {/* 6. Actions */}
                         <td className="px-5 py-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
-                            {!isFullyPaid && (
-                              <button
-                                type="button"
-                                onClick={() => handleOpenPaymentModal(evt)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold hover:text-bg-primary font-bold text-xs uppercase tracking-wider transition-all shadow-sm cursor-pointer"
-                                title="Record installment or balance payment"
-                              >
-                                <CreditCard className="w-3 h-3" />
-                                <span>+ Pay</span>
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPaymentModal(evt)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold hover:text-bg-primary font-bold text-xs uppercase tracking-wider transition-all shadow-sm cursor-pointer"
+                              title="Record payment or manage team spending"
+                            >
+                              <span>+ Pay</span>
+                            </button>
 
                             <button
                               type="button"
@@ -1735,10 +1625,9 @@ export default function AdminEventsBudgetPage() {
                                 setActiveEventForCompleteDetails(evt);
                                 setCompleteDetailsModalOpen(true);
                               }}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
-                              title="View Complete Event Details, Schedule & Financials"
+                              className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                              title="View Complete Event Details"
                             >
-                              <Eye className="w-3.5 h-3.5" />
                               <span>Details</span>
                             </button>
 
@@ -1819,127 +1708,226 @@ export default function AdminEventsBudgetPage() {
               </div>
             </div>
 
-            {/* Payment Form */}
-            <form onSubmit={handleSubmitPayment} className="space-y-4">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-text-muted">
-                    Payment Amount (Rs) <span className="text-rose-400">*</span>
-                  </label>
-                  {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))) > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setPaymentAmount(String(Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount)))))}
-                      className="text-xs text-accent-gold hover:underline font-bold cursor-pointer"
-                    >
-                      Fill Remaining (Rs {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))).toLocaleString()})
-                    </button>
-                  )}
-                </div>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                    placeholder="Enter amount"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-sm font-mono font-bold text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
-                    autoFocus
-                  />
-                </div>
-              </div>
+            {/* Modal Tabs: Record Client Payment vs Team Spending */}
+            <div className="grid grid-cols-2 p-1 bg-[#181818] border border-white/10 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setPaymentModalTab("payment")}
+                className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  paymentModalTab === "payment"
+                    ? "bg-accent-gold text-bg-primary shadow-sm"
+                    : "text-text-muted hover:text-white"
+                }`}
+              >
+                Client Payment
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSpendingAmount(String(getEventSpending(activeEventForPayment) || ""));
+                  setPaymentModalTab("spending");
+                }}
+                className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  paymentModalTab === "spending"
+                    ? "bg-accent-gold text-bg-primary shadow-sm"
+                    : "text-text-muted hover:text-white"
+                }`}
+              >
+                Team Spending {getEventSpending(activeEventForPayment) > 0 ? `(${formatPKR(getEventSpending(activeEventForPayment))})` : ""}
+              </button>
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {paymentModalTab === "payment" ? (
+              /* Payment Form */
+              <form onSubmit={handleSubmitPayment} className="space-y-4">
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
-                    Payment Date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={paymentDate}
-                    onClick={(e) => {
-                      try {
-                        if (typeof e.target.showPicker === "function") e.target.showPicker();
-                      } catch {}
-                    }}
-                    onFocus={(e) => {
-                      try {
-                        if (typeof e.target.showPicker === "function") e.target.showPicker();
-                      } catch {}
-                    }}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
-                    Payment Method
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      { key: "Cash", label: "Cash" },
-                      { key: "Online", label: "Online" },
-                    ].map((m) => (
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-text-muted">
+                      Payment Amount (Rs) <span className="text-rose-400">*</span>
+                    </label>
+                    {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))) > 0 && (
                       <button
-                        key={m.key}
                         type="button"
-                        onClick={() => setPaymentMethod(m.key)}
-                        className={`py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
-                          paymentMethod === m.key
-                            ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-extrabold"
-                            : "bg-[#181818] text-text-muted border-white/10 hover:border-white/20 hover:text-white"
-                        }`}
+                        onClick={() => setPaymentAmount(String(Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount)))))}
+                        className="text-xs text-accent-gold hover:underline font-bold cursor-pointer"
                       >
-                        {m.label}
+                        Fill Remaining (Rs {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))).toLocaleString()})
                       </button>
-                    ))}
+                    )}
+                  </div>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      value={paymentAmount}
+                      onChange={(e) => setPaymentAmount(e.target.value)}
+                      placeholder="Enter amount"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-sm font-mono font-bold text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
+                      autoFocus
+                    />
                   </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
-                  Payment Notes (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={paymentNotes}
-                  onChange={(e) => setPaymentNotes(e.target.value)}
-                  placeholder="e.g. 2nd Installment received via Online Transfer"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
-                />
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
+                      Payment Date
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={paymentDate}
+                      onClick={(e) => {
+                        try {
+                          if (typeof e.target.showPicker === "function") e.target.showPicker();
+                        } catch {}
+                      }}
+                      onFocus={(e) => {
+                        try {
+                          if (typeof e.target.showPicker === "function") e.target.showPicker();
+                        } catch {}
+                      }}
+                      onChange={(e) => setPaymentDate(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
+                      Payment Method
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {[
+                        { key: "Cash", label: "Cash" },
+                        { key: "Online", label: "Online" },
+                      ].map((m) => (
+                        <button
+                          key={m.key}
+                          type="button"
+                          onClick={() => setPaymentMethod(m.key)}
+                          className={`py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
+                            paymentMethod === m.key
+                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-extrabold"
+                              : "bg-[#181818] text-text-muted border-white/10 hover:border-white/20 hover:text-white"
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
 
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setPaymentModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingPayment}
-                  className="px-5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
-                >
-                  {submittingPayment ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Recording...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Save Payment</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
+                    Payment Notes (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentNotes}
+                    onChange={(e) => setPaymentNotes(e.target.value)}
+                    placeholder="e.g. 2nd Installment received via Online Transfer"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingPayment}
+                    className="px-5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
+                  >
+                    {submittingPayment ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Recording...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Save Payment</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              /* Team Spending Form (Inside Pay Modal) */
+              <form onSubmit={handleSaveSpending} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5">
+                    Team Spending (Total Expenses)
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400 font-mono">
+                      Rs
+                    </span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="500"
+                      placeholder="e.g. 15000"
+                      value={spendingAmount}
+                      onChange={(e) => setSpendingAmount(e.target.value)}
+                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-sm text-white font-mono placeholder:text-white/20 transition-all"
+                      autoFocus
+                    />
+                  </div>
+                  <p className="text-[11px] text-text-muted mt-1.5">
+                    Payouts to photographers, videographers, editors, drone crew &amp; transport.
+                  </p>
+                </div>
+
+                {/* Live Net Revenue Preview */}
+                {(() => {
+                  const deal = Number(activeEventForPayment.total_amount || 0);
+                  const spent = Number(spendingAmount || 0);
+                  const net = deal - spent;
+                  return (
+                    <div className="p-3 rounded-xl bg-accent-gold/5 border border-accent-gold/20 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] text-accent-gold block uppercase font-bold tracking-wider">
+                          Real Net Revenue (Profit)
+                        </span>
+                        <span className="text-[11px] text-text-muted">
+                          Deal ({formatPKR(deal)}) - Spending ({formatPKR(spent)})
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-sm font-mono font-bold text-accent-gold block">
+                          {formatPKR(net)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingSpending}
+                    className="px-5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
+                  >
+                    {submittingSpending ? <span>Saving...</span> : <span>Save Spending</span>}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
@@ -2666,24 +2654,15 @@ export default function AdminEventsBudgetPage() {
                     <div className="space-y-1.5 pt-0.5">
                       {activeShootForDetails.allDates.map((dStr, idx) => {
                         const dObj = formatEventDateWithDay(dStr);
-                        const isSelected = (idx + 1) === activeShootForDetails.dayIndex;
                         const st = getShootStatus(dStr);
 
                         return (
                           <div
                             key={idx}
-                            className={`flex items-center justify-between p-2.5 rounded-lg border transition-all ${
-                              isSelected
-                                ? "bg-accent-gold/15 border-accent-gold/50 text-white shadow-sm"
-                                : "bg-[#141414] border-white/5 text-text-muted"
-                            }`}
+                            className="flex items-center justify-between p-2.5 rounded-lg bg-[#141414] border border-white/5 text-text-muted"
                           >
                             <div className="flex items-center gap-2.5">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                isSelected
-                                  ? "bg-accent-gold text-bg-primary font-extrabold"
-                                  : "bg-white/5 text-text-muted border border-white/10"
-                              }`}>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/5 text-text-muted border border-white/10">
                                 Day {idx + 1}
                               </span>
                               <div>
@@ -2696,16 +2675,9 @@ export default function AdminEventsBudgetPage() {
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-1.5">
-                              <span className={`px-2 py-0.5 rounded-full text-[9px] border ${st.color}`}>
-                                {st.label}
-                              </span>
-                              {isSelected && (
-                                <span className="text-[10px] font-bold text-accent-gold">
-                                  &bull; Current
-                                </span>
-                              )}
-                            </div>
+                            <span className={`px-2 py-0.5 rounded-full text-[9px] border font-bold ${st.color}`}>
+                              {st.label}
+                            </span>
                           </div>
                         );
                       })}
@@ -3197,7 +3169,6 @@ export default function AdminEventsBudgetPage() {
                 const deal = Number(activeEventForSpending.total_amount || 0);
                 const spent = Number(spendingAmount || 0);
                 const net = deal - spent;
-                const margin = deal > 0 ? Math.round((net / deal) * 100) : 0;
                 return (
                   <div className="p-3 rounded-xl bg-accent-gold/5 border border-accent-gold/20 flex items-center justify-between">
                     <div>
@@ -3211,9 +3182,6 @@ export default function AdminEventsBudgetPage() {
                     <div className="text-right">
                       <span className="text-sm font-mono font-bold text-accent-gold block">
                         {formatPKR(net)}
-                      </span>
-                      <span className="text-[10px] text-text-muted">
-                        {margin}% profit margin
                       </span>
                     </div>
                   </div>
