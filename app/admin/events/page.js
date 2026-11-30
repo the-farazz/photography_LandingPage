@@ -298,6 +298,8 @@ export default function AdminEventsBudgetPage() {
       showToast(`Spending for ${targetEvent.client_name} updated successfully!`);
       setSpendingModalOpen(false);
       setActiveEventForSpending(null);
+      setPaymentModalOpen(false);
+      setActiveEventForPayment(null);
     } catch {
       showToast("Error updating spending.", "error");
     } finally {
@@ -1177,71 +1179,71 @@ export default function AdminEventsBudgetPage() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-3.5">
           {/* Card 1: Total Bookings */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-1.5 sm:mb-2">
               Total Bookings
             </span>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
+            <div className="text-xl sm:text-2xl font-extrabold text-white font-mono">
               {metrics.totalEvents}
             </div>
           </div>
 
           {/* Card 2: Total Deal Value */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-1.5 sm:mb-2">
               Total Deal Value
             </span>
-            <div className="text-xl sm:text-2xl font-extrabold text-white font-mono whitespace-nowrap">
+            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-white font-mono whitespace-nowrap">
               {formatPKR(metrics.totalDealValue)}
             </div>
           </div>
 
           {/* Card 3: Cash Received */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/20 relative shadow-lg flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-2">
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-emerald-500/20 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-1.5 sm:mb-2">
               Cash Received
             </span>
-            <div className="text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono whitespace-nowrap">
+            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-emerald-400 font-mono whitespace-nowrap">
               {formatPKR(metrics.totalPaid)}
             </div>
           </div>
 
           {/* Card 4: Remaining Balance (RED) */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-rose-500/25 relative shadow-lg flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400 block mb-2">
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-rose-500/25 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-400 block mb-1.5 sm:mb-2">
               Remaining Balance
             </span>
-            <div className="text-xl sm:text-2xl font-extrabold text-rose-400 font-mono whitespace-nowrap">
+            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-rose-400 font-mono whitespace-nowrap">
               {formatPKR(metrics.totalRemaining)}
             </div>
           </div>
 
           {/* Card 5: Team Spending */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-amber-500/20 relative shadow-lg flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 block mb-2">
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-amber-500/20 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-400 block mb-1.5 sm:mb-2">
               Team Spending
             </span>
-            <div className="text-xl sm:text-2xl font-extrabold text-amber-400 font-mono whitespace-nowrap">
+            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-amber-400 font-mono whitespace-nowrap">
               {formatPKR(metrics.totalSpending)}
             </div>
           </div>
 
           {/* Card 6: Net Profit (Cash in Hand) */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/30 relative shadow-lg flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-2">
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-emerald-500/30 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-1.5 sm:mb-2">
               Net Profit
             </span>
-            <div className="text-xl sm:text-2xl font-extrabold text-emerald-300 font-mono whitespace-nowrap">
+            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-emerald-300 font-mono whitespace-nowrap">
               {formatPKR(metrics.netProfit)}
             </div>
           </div>
 
-          {/* Card 7: Expected Profit */}
-          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 border border-accent-gold/40 relative shadow-xl flex flex-col justify-center">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold block mb-2">
+          {/* Card 7: Expected Profit (Spans full width on mobile/tablet so no dangling odd card!) */}
+          <div className="col-span-2 sm:col-span-3 lg:col-span-2 xl:col-span-1 bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-accent-gold/40 relative shadow-xl flex flex-col justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-accent-gold block mb-1.5 sm:mb-2">
               Expected Profit
             </span>
-            <div className="text-xl sm:text-2xl font-extrabold text-accent-gold font-mono whitespace-nowrap">
+            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-accent-gold font-mono whitespace-nowrap">
               {formatPKR(metrics.expectedProfit)}
             </div>
           </div>
@@ -1454,8 +1456,11 @@ export default function AdminEventsBudgetPage() {
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto touch-pan-x">
-              <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to see all financial columns</div>
+            <div className="overflow-x-auto touch-pan-x overscroll-x-contain" style={{ WebkitOverflowScrolling: "touch" }}>
+              <div className="md:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5 flex items-center justify-between">
+                <span>⇄ Swipe horizontally to view full schedule</span>
+                <span className="text-accent-gold font-semibold">5 columns</span>
+              </div>
               <table className="w-full min-w-[680px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
@@ -1589,8 +1594,11 @@ export default function AdminEventsBudgetPage() {
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto touch-pan-x">
-              <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to see all financial columns</div>
+            <div className="overflow-x-auto touch-pan-x overscroll-x-contain" style={{ WebkitOverflowScrolling: "touch" }}>
+              <div className="xl:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5 flex items-center justify-between">
+                <span>⇄ Swipe horizontally to see all financial columns</span>
+                <span className="text-accent-gold font-semibold">9 columns</span>
+              </div>
               <table className="w-full min-w-[850px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
@@ -1728,8 +1736,16 @@ export default function AdminEventsBudgetPage() {
       {/* MODAL 1: RECORD PAYMENT */}
       {/* ========================================================================= */}
       {paymentModalOpen && activeEventForPayment && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl relative space-y-4 sm:space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[88vh] overflow-y-auto">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPaymentModalOpen(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl relative space-y-4 sm:space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[88vh] overflow-y-auto"
+          >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4">
               <div>
@@ -1959,24 +1975,29 @@ export default function AdminEventsBudgetPage() {
                   </p>
                 </div>
 
-                {/* Live Net Revenue Preview */}
+                {/* Live Profit Preview */}
                 {(() => {
                   const deal = Number(activeEventForPayment.total_amount || 0);
+                  const paid = Number(activeEventForPayment.paid_amount || 0);
                   const spent = Number(spendingAmount || 0);
-                  const net = deal - spent;
+                  const cashNet = paid - spent;
+                  const expectedNet = Math.max(0, deal - spent);
                   return (
-                    <div className="p-3 rounded-xl bg-accent-gold/5 border border-accent-gold/20 flex items-center justify-between">
+                    <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#181818] border border-white/10">
                       <div>
-                        <span className="text-[10px] text-accent-gold block uppercase font-bold tracking-wider">
-                          Real Net Revenue (Profit)
+                        <span className="text-[10px] text-emerald-400 block uppercase font-bold tracking-wider">
+                          Net Profit (In Hand)
                         </span>
-                        <span className="text-[11px] text-text-muted">
-                          Deal ({formatPKR(deal)}) - Spending ({formatPKR(spent)})
+                        <span className={`text-xs sm:text-sm font-mono font-bold ${cashNet >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
+                          {cashNet >= 0 ? formatPKR(cashNet) : `-Rs ${Math.abs(cashNet).toLocaleString("en-PK")}`}
                         </span>
                       </div>
                       <div className="text-right">
-                        <span className="text-sm font-mono font-bold text-accent-gold block">
-                          {formatPKR(net)}
+                        <span className="text-[10px] text-accent-gold block uppercase font-bold tracking-wider">
+                          Expected Profit
+                        </span>
+                        <span className="text-xs sm:text-sm font-mono font-bold text-accent-gold">
+                          {formatPKR(expectedNet)}
                         </span>
                       </div>
                     </div>
@@ -2646,8 +2667,16 @@ export default function AdminEventsBudgetPage() {
       {/* SHOOT DETAILS MODAL (Pure Event Logistics & Coordination, Zero Payment Clutter) */}
       {/* ========================================================================= */}
       {shootDetailsModalOpen && activeShootForDetails && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#121212] border border-white/10 rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[85vh] sm:max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95">
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShootDetailsModalOpen(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#121212] border border-white/10 rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[85vh] sm:max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95"
+          >
             {/* Header (Pinned) */}
             <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 pb-3 sm:pb-4 shrink-0 bg-[#121212]">
               <div className="flex items-center gap-2.5">
@@ -2906,8 +2935,16 @@ export default function AdminEventsBudgetPage() {
         const cleanNotes = getCleanUserNotes(ev.notes);
 
         return (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-            <div className="bg-[#121212] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95">
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setCompleteDetailsModalOpen(false);
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#121212] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95"
+            >
               {/* Header (Pinned) */}
               <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 pb-3 sm:pb-4 shrink-0 bg-[#141414]">
                 <div className="flex items-center gap-2.5">
