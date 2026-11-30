@@ -1591,14 +1591,17 @@ export default function AdminEventsBudgetPage() {
           ) : (
             <div className="overflow-x-auto touch-pan-x">
               <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to see all financial columns</div>
-              <table className="w-full min-w-[650px] text-left text-xs border-collapse">
+              <table className="w-full min-w-[850px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
                     <th className="px-5 py-3.5">Client</th>
-                    <th className="px-4 py-3.5">Booking Date</th>
-                    <th className="px-4 py-3.5 text-right">Deal Total</th>
-                    <th className="px-4 py-3.5 text-right">Paid</th>
-                    <th className="px-4 py-3.5 text-right">Remaining</th>
+                    <th className="px-3 py-3.5">Booking Date</th>
+                    <th className="px-3 py-3.5 text-right">Deal Total</th>
+                    <th className="px-3 py-3.5 text-right">Paid</th>
+                    <th className="px-3 py-3.5 text-right">Remaining</th>
+                    <th className="px-3 py-3.5 text-right">Spent</th>
+                    <th className="px-3 py-3.5 text-right">Net Profit</th>
+                    <th className="px-3 py-3.5 text-right">Expected Profit</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -1608,6 +1611,9 @@ export default function AdminEventsBudgetPage() {
                     const paid = Number(evt.paid_amount || 0);
                     const remaining = Math.max(0, total - paid);
                     const isFullyPaid = remaining <= 0;
+                    const spent = getEventSpending(evt);
+                    const netProfit = paid - spent;
+                    const expectedProfit = Math.max(0, total - spent);
 
                     return (
                       <tr
@@ -1629,34 +1635,49 @@ export default function AdminEventsBudgetPage() {
                           </button>
                         </td>
 
-                        {/* 2. Booking Date (Clean: No calendar icon) */}
-                        <td className="px-4 py-4 whitespace-nowrap">
+                        {/* 2. Booking Date */}
+                        <td className="px-3 py-4 whitespace-nowrap">
                           <span className="font-bold text-white text-xs font-mono">
                             {formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}
                           </span>
                         </td>
 
                         {/* 3. Deal Total */}
-                        <td className="px-4 py-4 text-right font-extrabold text-white font-mono text-sm whitespace-nowrap">
+                        <td className="px-3 py-4 text-right font-extrabold text-white font-mono text-xs sm:text-sm whitespace-nowrap">
                           {formatPKR(total)}
                         </td>
 
-                        {/* 4. Paid (Clean: No progress bar underline) */}
-                        <td className="px-4 py-4 text-right whitespace-nowrap font-mono text-sm font-extrabold text-emerald-400">
+                        {/* 4. Paid */}
+                        <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-emerald-400">
                           {formatPKR(paid)}
                         </td>
 
-                        {/* 5. Remaining Due (Red, No icon) */}
-                        <td className="px-4 py-4 text-right whitespace-nowrap font-bold">
+                        {/* 5. Remaining Due */}
+                        <td className="px-3 py-4 text-right whitespace-nowrap font-bold">
                           {isFullyPaid ? (
                             <span className="text-emerald-400 font-semibold text-xs">
                               Cleared
                             </span>
                           ) : (
-                            <span className="text-rose-400 font-extrabold font-mono text-sm">
+                            <span className="text-rose-400 font-extrabold font-mono text-xs sm:text-sm">
                               {formatPKR(remaining)}
                             </span>
                           )}
+                        </td>
+
+                        {/* 6. Team Spent */}
+                        <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-amber-400">
+                          {formatPKR(spent)}
+                        </td>
+
+                        {/* 7. Net Profit (Cash in Hand = Paid - Spent) */}
+                        <td className={`px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold ${netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                          {netProfit >= 0 ? formatPKR(netProfit) : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
+                        </td>
+
+                        {/* 8. Expected Profit (Total Deal - Spent) */}
+                        <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-accent-gold">
+                          {formatPKR(expectedProfit)}
                         </td>
 
                         {/* 6. Actions */}
@@ -3056,11 +3077,11 @@ export default function AdminEventsBudgetPage() {
 
                   {(() => {
                     const eventSpent = getEventSpending(ev);
-                    const netProfit = total - eventSpent;
-                    const profitMargin = total > 0 ? Math.round((netProfit / total) * 100) : 0;
+                    const netProfit = paid - eventSpent;
+                    const expectedProfit = Math.max(0, total - eventSpent);
                     return (
                       <div className="space-y-2">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
                           <div className="bg-[#121212] p-2.5 rounded-lg border border-white/5">
                             <span className="text-[10px] text-text-muted block uppercase font-bold">Total Deal</span>
                             <span className="text-xs font-mono font-bold text-white">
@@ -3068,9 +3089,15 @@ export default function AdminEventsBudgetPage() {
                             </span>
                           </div>
                           <div className="bg-[#121212] p-2.5 rounded-lg border border-emerald-500/10">
-                            <span className="text-[10px] text-emerald-400 block uppercase font-bold">Collected</span>
+                            <span className="text-[10px] text-emerald-400 block uppercase font-bold">Cash Received</span>
                             <span className="text-xs font-mono font-bold text-emerald-300">
                               {formatPKR(paid)}
+                            </span>
+                          </div>
+                          <div className="bg-[#121212] p-2.5 rounded-lg border border-rose-500/15">
+                            <span className="text-[10px] text-rose-400 block uppercase font-bold">Remaining</span>
+                            <span className="text-xs font-mono font-bold text-rose-400">
+                              {formatPKR(remaining)}
                             </span>
                           </div>
                           <div className="bg-[#121212] p-2.5 rounded-lg border border-amber-500/20">
@@ -3079,10 +3106,16 @@ export default function AdminEventsBudgetPage() {
                               {formatPKR(eventSpent)}
                             </span>
                           </div>
+                          <div className={`p-2.5 rounded-lg border ${netProfit >= 0 ? "bg-emerald-950/20 border-emerald-500/30" : "bg-rose-950/20 border-rose-500/30"}`}>
+                            <span className={`text-[10px] block uppercase font-bold ${netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>Net Profit</span>
+                            <span className={`text-xs font-mono font-bold ${netProfit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                              {netProfit >= 0 ? formatPKR(netProfit) : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
+                            </span>
+                          </div>
                           <div className="bg-accent-gold/10 p-2.5 rounded-lg border border-accent-gold/30">
                             <span className="text-[10px] text-accent-gold block uppercase font-bold">Expected Profit</span>
                             <span className="text-xs font-mono font-bold text-accent-gold">
-                              {formatPKR(netProfit)}
+                              {formatPKR(expectedProfit)}
                             </span>
                           </div>
                         </div>
