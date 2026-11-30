@@ -1769,14 +1769,21 @@ export default function AdminEventsBudgetPage() {
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
           <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg p-4 sm:p-6 shadow-2xl relative space-y-4 sm:space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[88vh] overflow-y-auto">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4">
               <div>
-                <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-accent-gold" />
-                  <span>Record Payment</span>
-                </h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                    <CreditCard className="w-4 h-4 text-accent-gold" />
+                    <span>Record Payment</span>
+                  </h3>
+                  {activeEventForPayment.invoice_no && (
+                    <span className="px-2 py-0.5 rounded bg-accent-gold/10 border border-accent-gold/30 text-[10px] font-mono text-accent-gold font-bold">
+                      {activeEventForPayment.invoice_no}
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Log installment or balance payment.
+                  {activeEventForPayment.client_name} &bull; {activeEventForPayment.event_title || "Wedding Event"}
                 </p>
               </div>
               <button
@@ -1788,39 +1795,27 @@ export default function AdminEventsBudgetPage() {
               </button>
             </div>
 
-            {/* Event Summary Card */}
-            <div className="bg-[#181818] border border-white/10 rounded-xl p-4 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-sm font-bold text-white">{activeEventForPayment.client_name}</div>
-                  <div className="text-xs text-text-muted mt-0.5">{activeEventForPayment.event_title || "Wedding Event"}</div>
-                </div>
-                {activeEventForPayment.invoice_no && (
-                  <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-accent-gold">
-                    {activeEventForPayment.invoice_no}
-                  </span>
-                )}
+            {/* Clean Financial Stats Strip (No box-in-box clutter) */}
+            <div className="flex items-center justify-between py-2.5 px-2 border-b border-white/5 text-center">
+              <div className="flex-1">
+                <span className="text-[10px] uppercase font-bold text-text-muted block tracking-wider">Deal Total</span>
+                <span className="text-sm font-mono font-bold text-white">
+                  Rs {Number(activeEventForPayment.total_amount || 0).toLocaleString()}
+                </span>
               </div>
-              
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/5 text-center">
-                <div className="bg-[#121212] p-2.5 rounded-lg border border-white/5">
-                  <span className="text-[10px] text-text-muted block uppercase font-bold tracking-wider">Deal Total</span>
-                  <span className="text-xs font-mono font-bold text-white">
-                    Rs {Number(activeEventForPayment.total_amount || 0).toLocaleString()}
-                  </span>
-                </div>
-                <div className="bg-[#121212] p-2.5 rounded-lg border border-emerald-500/10">
-                  <span className="text-[10px] text-emerald-400 block uppercase font-bold tracking-wider">Paid So Far</span>
-                  <span className="text-xs font-mono font-bold text-emerald-300">
-                    Rs {Number(activeEventForPayment.paid_amount || 0).toLocaleString()}
-                  </span>
-                </div>
-                <div className="bg-[#121212] p-2.5 rounded-lg border border-amber-500/20 bg-amber-950/10">
-                  <span className="text-[10px] text-amber-400 block uppercase font-bold tracking-wider">Remaining Due</span>
-                  <span className="text-xs font-mono font-bold text-amber-300">
-                    Rs {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))).toLocaleString()}
-                  </span>
-                </div>
+              <div className="w-px h-7 bg-white/10" />
+              <div className="flex-1">
+                <span className="text-[10px] uppercase font-bold text-emerald-400 block tracking-wider">Paid So Far</span>
+                <span className="text-sm font-mono font-bold text-emerald-400">
+                  Rs {Number(activeEventForPayment.paid_amount || 0).toLocaleString()}
+                </span>
+              </div>
+              <div className="w-px h-7 bg-white/10" />
+              <div className="flex-1">
+                <span className="text-[10px] uppercase font-bold text-rose-400 block tracking-wider">Remaining Due</span>
+                <span className="text-sm font-mono font-bold text-rose-400">
+                  Rs {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))).toLocaleString()}
+                </span>
               </div>
             </div>
 
@@ -1828,14 +1823,14 @@ export default function AdminEventsBudgetPage() {
             <form onSubmit={handleSubmitPayment} className="space-y-4">
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                  <label className="text-xs font-bold uppercase tracking-wider text-text-muted">
                     Payment Amount (Rs) <span className="text-rose-400">*</span>
                   </label>
                   {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))) > 0 && (
                     <button
                       type="button"
                       onClick={() => setPaymentAmount(String(Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount)))))}
-                      className="text-[10px] text-accent-gold hover:underline font-bold cursor-pointer"
+                      className="text-xs text-accent-gold hover:underline font-bold cursor-pointer"
                     >
                       Fill Remaining (Rs {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))).toLocaleString()})
                     </button>
@@ -1849,15 +1844,16 @@ export default function AdminEventsBudgetPage() {
                     min="1"
                     value={paymentAmount}
                     onChange={(e) => setPaymentAmount(e.target.value)}
-                    placeholder="Enter amount (e.g. 10000)"
+                    placeholder="Enter amount"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-sm font-mono font-bold text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
+                    autoFocus
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
                     Payment Date
                   </label>
                   <input
@@ -1879,25 +1875,22 @@ export default function AdminEventsBudgetPage() {
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1.5">
+                  <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
                     Payment Method
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-2 gap-2">
                     {[
                       { key: "Cash", label: "Cash" },
-                      { key: "Bank Transfer", label: "Bank" },
-                      { key: "JazzCash / EasyPaisa", label: "Jazz/Easy" },
-                      { key: "Online Payment", label: "Online" },
-                      { key: "Cheque", label: "Cheque" },
+                      { key: "Online", label: "Online" },
                     ].map((m) => (
                       <button
                         key={m.key}
                         type="button"
                         onClick={() => setPaymentMethod(m.key)}
-                        className={`px-2.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer text-center ${
+                        className={`py-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
                           paymentMethod === m.key
-                            ? "bg-accent-gold/20 text-accent-gold border-accent-gold shadow-sm font-bold"
-                            : "bg-[#141414] text-text-muted border-white/10 hover:border-white/25 hover:text-white"
+                            ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-extrabold"
+                            : "bg-[#181818] text-text-muted border-white/10 hover:border-white/20 hover:text-white"
                         }`}
                       >
                         {m.label}
@@ -1908,14 +1901,14 @@ export default function AdminEventsBudgetPage() {
               </div>
 
               <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-text-muted block mb-1.5">
                   Payment Notes (Optional)
                 </label>
                 <input
                   type="text"
                   value={paymentNotes}
                   onChange={(e) => setPaymentNotes(e.target.value)}
-                  placeholder="e.g. 2nd Installment received via Bank Transfer"
+                  placeholder="e.g. 2nd Installment received via Online Transfer"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
                 />
               </div>
@@ -3130,14 +3123,21 @@ export default function AdminEventsBudgetPage() {
         >
           <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md p-4 sm:p-6 shadow-2xl relative space-y-4 sm:space-y-5 animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4">
               <div>
-                <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
-                  <Users className="w-4 h-4 text-amber-400" />
-                  <span>Team Spending &amp; Shoot Expenses</span>
-                </h3>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                    <Users className="w-4 h-4 text-amber-400" />
+                    <span>Team Spending</span>
+                  </h3>
+                  {activeEventForSpending.invoice_no && (
+                    <span className="px-2 py-0.5 rounded bg-accent-gold/10 border border-accent-gold/30 text-[10px] font-mono text-accent-gold font-bold">
+                      {activeEventForSpending.invoice_no}
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-text-muted mt-0.5">
-                  Record payouts to photographers, videographers &amp; crew.
+                  {activeEventForSpending.client_name} &bull; {activeEventForSpending.event_title || "Wedding Event"}
                 </p>
               </div>
               <button
@@ -3149,33 +3149,20 @@ export default function AdminEventsBudgetPage() {
               </button>
             </div>
 
-            {/* Event Summary Card */}
-            <div className="bg-[#181818] border border-white/10 rounded-xl p-3.5 space-y-2.5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <div className="text-sm font-bold text-white">{activeEventForSpending.client_name}</div>
-                  <div className="text-xs text-text-muted mt-0.5">{activeEventForSpending.event_title || "Wedding Event"}</div>
-                </div>
-                {activeEventForSpending.invoice_no && (
-                  <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-accent-gold">
-                    {activeEventForSpending.invoice_no}
-                  </span>
-                )}
+            {/* Clean Financial Stats Strip (No box-in-box clutter) */}
+            <div className="flex items-center justify-between py-2.5 px-2 border-b border-white/5 text-center">
+              <div className="flex-1">
+                <span className="text-[10px] uppercase font-bold text-text-muted block tracking-wider">Total Deal</span>
+                <span className="text-sm font-mono font-bold text-white">
+                  {formatPKR(activeEventForSpending.total_amount)}
+                </span>
               </div>
-
-              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/5 text-center">
-                <div className="bg-[#121212] p-2 rounded-lg border border-white/5">
-                  <span className="text-[10px] text-text-muted block uppercase font-bold">Total Deal</span>
-                  <span className="text-xs font-mono font-bold text-white">
-                    {formatPKR(activeEventForSpending.total_amount)}
-                  </span>
-                </div>
-                <div className="bg-[#121212] p-2 rounded-lg border border-emerald-500/10">
-                  <span className="text-[10px] text-emerald-400 block uppercase font-bold">Client Paid</span>
-                  <span className="text-xs font-mono font-bold text-emerald-300">
-                    {formatPKR(activeEventForSpending.paid_amount)}
-                  </span>
-                </div>
+              <div className="w-px h-7 bg-white/10" />
+              <div className="flex-1">
+                <span className="text-[10px] uppercase font-bold text-emerald-400 block tracking-wider">Client Paid</span>
+                <span className="text-sm font-mono font-bold text-emerald-400">
+                  {formatPKR(activeEventForSpending.paid_amount)}
+                </span>
               </div>
             </div>
 
