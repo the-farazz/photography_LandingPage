@@ -918,8 +918,9 @@ export default function AdminEventsBudgetPage() {
       else unpaidCount++;
     });
 
-    const netRevenue = Math.max(0, totalDealValue - totalSpending);
-    const profitMargin = totalDealValue > 0 ? Math.round((netRevenue / totalDealValue) * 100) : 0;
+    const expectedProfit = Math.max(0, totalDealValue - totalSpending);
+    const netProfit = Math.max(0, totalPaid - totalSpending);
+    const profitMargin = totalDealValue > 0 ? Math.round((expectedProfit / totalDealValue) * 100) : 0;
     const collectionRate = totalDealValue > 0 ? Math.round((totalPaid / totalDealValue) * 100) : 0;
 
     return {
@@ -928,7 +929,9 @@ export default function AdminEventsBudgetPage() {
       totalPaid,
       totalRemaining,
       totalSpending,
-      netRevenue,
+      netProfit,
+      expectedProfit,
+      netRevenue: expectedProfit,
       profitMargin,
       collectionRate,
       fullyPaidCount,
@@ -1172,7 +1175,7 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-3.5">
           {/* Card 1: Total Bookings */}
           <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
@@ -1223,13 +1226,23 @@ export default function AdminEventsBudgetPage() {
             </div>
           </div>
 
-          {/* Card 6: Real Net Revenue */}
+          {/* Card 6: Net Profit (Cash in Hand) */}
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/30 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-2">
+              Net Profit
+            </span>
+            <div className="text-xl sm:text-2xl font-extrabold text-emerald-300 font-mono whitespace-nowrap">
+              {formatPKR(metrics.netProfit)}
+            </div>
+          </div>
+
+          {/* Card 7: Expected Profit */}
           <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 border border-accent-gold/40 relative shadow-xl flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold block mb-2">
-              Net Revenue
+              Expected Profit
             </span>
             <div className="text-xl sm:text-2xl font-extrabold text-accent-gold font-mono whitespace-nowrap">
-              {formatPKR(metrics.netRevenue)}
+              {formatPKR(metrics.expectedProfit)}
             </div>
           </div>
         </div>
@@ -3067,7 +3080,7 @@ export default function AdminEventsBudgetPage() {
                             </span>
                           </div>
                           <div className="bg-accent-gold/10 p-2.5 rounded-lg border border-accent-gold/30">
-                            <span className="text-[10px] text-accent-gold block uppercase font-bold">Net Profit</span>
+                            <span className="text-[10px] text-accent-gold block uppercase font-bold">Expected Profit</span>
                             <span className="text-xs font-mono font-bold text-accent-gold">
                               {formatPKR(netProfit)}
                             </span>
