@@ -37,6 +37,8 @@ import {
   RotateCcw,
   CalendarDays,
   MessageCircle,
+  Pencil,
+  Users,
 } from "lucide-react";
 
 export default function AdminEventsBudgetPage() {
@@ -62,6 +64,12 @@ export default function AdminEventsBudgetPage() {
   const [paymentNotes, setPaymentNotes] = useState("");
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
+  // Spending / Team Costs Modal state
+  const [spendingModalOpen, setSpendingModalOpen] = useState(false);
+  const [activeEventForSpending, setActiveEventForSpending] = useState(null);
+  const [spendingAmount, setSpendingAmount] = useState("");
+  const [submittingSpending, setSubmittingSpending] = useState(false);
+
   // New Event Modal state
   const [newEventModalOpen, setNewEventModalOpen] = useState(false);
   const [submittingNewEvent, setSubmittingNewEvent] = useState(false);
@@ -71,6 +79,7 @@ export default function AdminEventsBudgetPage() {
     client_phone: "",
     total_amount: "",
     paid_amount: "",
+    total_spending: "",
     payment_method: "Cash",
     invoice_no: "",
     notes: "",
@@ -186,6 +195,7 @@ export default function AdminEventsBudgetPage() {
       client_phone: "",
       total_amount: "",
       paid_amount: "",
+      total_spending: "",
       payment_method: "Cash",
       invoice_no: initialInv,
       notes: "",
@@ -204,6 +214,83 @@ export default function AdminEventsBudgetPage() {
         },
       },
     ]);
+  };
+
+  // Helper: Retrieve event team spending from property or structured notes
+  const getEventSpending = (ev) => {
+    if (!ev) return 0;
+    if (ev.total_spending !== undefined && ev.total_spending !== null && ev.total_spending !== "") {
+      const val = Number(ev.total_spending);
+      if (!isNaN(val)) return val;
+    }
+    const notes = String(ev.notes || "");
+    if (notes.includes("[SPENT:")) {
+      try {
+        const sPart = notes.split("[SPENT:")[1].split("]")[0];
+        const val = Number(sPart);
+        if (!isNaN(val)) return val;
+      } catch {}
+    }
+    return 0;
+  };
+
+  const handleOpenSpendingModal = (ev) => {
+    setActiveEventForSpending(ev);
+    setSpendingAmount(String(getEventSpending(ev) || ""));
+    setSpendingModalOpen(true);
+  };
+
+  const handleSaveSpending = async (e) => {
+    e.preventDefault();
+    if (!activeEventForSpending) return;
+
+    setSubmittingSpending(true);
+    const newSpending = Number(spendingAmount || 0);
+    const evId = activeEventForSpending.id;
+
+    try {
+      const oldNotes = String(activeEventForSpending.notes || "");
+      const cleanNotes = oldNotes.replace(/\[SPENT:[^\]]+\]/g, "").trim();
+      const updatedNotes = `${cleanNotes} [SPENT:${newSpending}]`.trim();
+
+      await fetch(`/api/admin/events/${evId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          notes: updatedNotes,
+          total_spending: newSpending,
+        }),
+      });
+
+      const updatedList = events.map((ev) => {
+        if (ev.id === evId) {
+          return {
+            ...ev,
+            total_spending: newSpending,
+            notes: updatedNotes,
+          };
+        }
+        return ev;
+      });
+
+      updateLocalEvents(updatedList);
+
+      if (activeEventForCompleteDetails?.id === evId) {
+        setActiveEventForCompleteDetails((prev) => ({
+          ...prev,
+          total_spending: newSpending,
+          notes: updatedNotes,
+        }));
+      }
+
+      showToast(`Spending for ${activeEventForSpending.client_name} updated successfully!`);
+      setSpendingModalOpen(false);
+      setActiveEventForSpending(null);
+    } catch {
+      showToast("Error updating spending.", "error");
+    } finally {
+      setSubmittingSpending(false);
+    }
   };
 
   const handleOpenNewEventModal = () => {
@@ -249,7 +336,8 @@ export default function AdminEventsBudgetPage() {
       paymentModalOpen ||
       historyModalOpen ||
       shootDetailsModalOpen ||
-      completeDetailsModalOpen;
+      completeDetailsModalOpen ||
+      spendingModalOpen;
 
     if (isAnyModalOpen) {
       const scrollY = window.scrollY;
@@ -286,6 +374,7 @@ export default function AdminEventsBudgetPage() {
     historyModalOpen,
     shootDetailsModalOpen,
     completeDetailsModalOpen,
+    spendingModalOpen,
   ]);
 
   // Filter out any fake demo/auto-generated events
@@ -485,7 +574,9 @@ export default function AdminEventsBudgetPage() {
       }).join(" | ");
 
       const albumMeta = hasGlobalAlbum ? " | Album: Included" : "";
-      const notesPayload = `${datesMeta}${durLabel}${programsSummary}${albumMeta}${newEventData.notes ? ` | ${newEventData.notes}` : ""}`;
+      const spending = Number(newEventData.total_spending || 0);
+      const spendingMeta = spending > 0 ? ` [SPENT:${spending}]` : "";
+      const notesPayload = `${datesMeta}${durLabel}${programsSummary}${albumMeta}${spendingMeta}${newEventData.notes ? ` | ${newEventData.notes}` : ""}`;
 
       const payload = {
         client_name: newEventData.client_name.trim(),
@@ -497,6 +588,7 @@ export default function AdminEventsBudgetPage() {
         service_type: serviceScopeStr,
         total_amount: total,
         paid_amount: paid,
+        total_spending: spending,
         payment_method: newEventData.payment_method || "Cash",
         invoice_no: newEventData.invoice_no || `INV-${new Date().getFullYear()}-${String(Math.floor(1 + Math.random() * 9999)).padStart(4, "0")}`,
         notes: notesPayload,
@@ -517,6 +609,7 @@ export default function AdminEventsBudgetPage() {
         ...payload,
         total_amount: total,
         paid_amount: paid,
+        total_spending: spending,
         remaining_amount: remaining,
         status,
         event_payments: paid > 0 ? [
@@ -705,9 +798,10 @@ export default function AdminEventsBudgetPage() {
   }, [allShoots, scheduleTimeFilter, searchQuery]);
 
   const metrics = useMemo(() => {
-    let totalRevenue = 0;
+    let totalDealValue = 0;
     let totalPaid = 0;
     let totalRemaining = 0;
+    let totalSpending = 0;
     let fullyPaidCount = 0;
     let partialCount = 0;
     let unpaidCount = 0;
@@ -716,23 +810,30 @@ export default function AdminEventsBudgetPage() {
       const t = Number(ev.total_amount || 0);
       const p = Number(ev.paid_amount || 0);
       const r = Math.max(0, t - p);
+      const s = getEventSpending(ev);
 
-      totalRevenue += t;
+      totalDealValue += t;
       totalPaid += p;
       totalRemaining += r;
+      totalSpending += s;
 
       if (r <= 0) fullyPaidCount++;
       else if (p > 0) partialCount++;
       else unpaidCount++;
     });
 
-    const collectionRate = totalRevenue > 0 ? Math.round((totalPaid / totalRevenue) * 100) : 0;
+    const netRevenue = Math.max(0, totalDealValue - totalSpending);
+    const profitMargin = totalDealValue > 0 ? Math.round((netRevenue / totalDealValue) * 100) : 0;
+    const collectionRate = totalDealValue > 0 ? Math.round((totalPaid / totalDealValue) * 100) : 0;
 
     return {
       totalEvents: filteredEvents.length,
-      totalRevenue,
+      totalDealValue,
       totalPaid,
       totalRemaining,
+      totalSpending,
+      netRevenue,
+      profitMargin,
       collectionRate,
       fullyPaidCount,
       partialCount,
@@ -995,7 +1096,7 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
           {/* Card 1: Total Bookings */}
           <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
             <div className="flex items-center justify-between mb-3">
@@ -1009,7 +1110,7 @@ export default function AdminEventsBudgetPage() {
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
               {metrics.totalEvents}
             </div>
-            <div className="mt-3 flex items-center gap-2 text-[11px] text-text-muted">
+            <div className="mt-3 flex items-center gap-1.5 text-[10.5px] text-text-muted flex-wrap">
               <span className="text-emerald-400 font-bold">{metrics.fullyPaidCount} Paid</span>
               <span>&bull;</span>
               <span className="text-amber-400 font-bold">{metrics.partialCount} Partial</span>
@@ -1018,26 +1119,26 @@ export default function AdminEventsBudgetPage() {
             </div>
           </div>
 
-          {/* Card 2: Total Revenue */}
+          {/* Card 2: Total Deal Value (Corrected from confusing 'Total Revenue') */}
           <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
-                Total Revenue
+                Total Deal Value
               </span>
               <div className="w-8 h-8 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-                <TrendingUp className="w-4 h-4" />
+                <FileText className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono truncate">
-              {formatPKR(metrics.totalRevenue)}
+              {formatPKR(metrics.totalDealValue)}
             </div>
             <div className="mt-3 text-[11px] text-text-muted">
-              Total deal value
+              Total client contracts
             </div>
           </div>
 
           {/* Card 3: Cash Received */}
-          <div className="bg-[#121212] rounded-2xl p-5 border border-emerald-500/20 relative overflow-hidden shadow-lg">
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-emerald-500/20 relative overflow-hidden shadow-lg">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
                 Cash Received
@@ -1051,8 +1152,8 @@ export default function AdminEventsBudgetPage() {
             </div>
             <div className="mt-2.5">
               <div className="flex justify-between text-[10px] text-text-muted font-bold mb-1">
-                <span>Collection Rate</span>
-                <span className="text-emerald-400">{metrics.collectionRate}%</span>
+                <span>Rate ({metrics.collectionRate}%)</span>
+                <span className="text-amber-400 font-mono">Due: {formatPKR(metrics.totalRemaining)}</span>
               </div>
               <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
                 <div
@@ -1063,21 +1164,43 @@ export default function AdminEventsBudgetPage() {
             </div>
           </div>
 
-          {/* Card 4: Remaining Due */}
-          <div className="bg-[#121212] rounded-2xl p-5 border border-amber-500/20 relative overflow-hidden shadow-lg">
+          {/* Card 4: Total Spending (Team & Shoot Costs) */}
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-rose-500/20 relative overflow-hidden shadow-lg">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
-                Remaining Balance
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
+                Total Spending
               </span>
-              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center">
-                <Clock className="w-4 h-4" />
+              <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center">
+                <Users className="w-4 h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-amber-300 font-mono truncate">
-              {formatPKR(metrics.totalRemaining)}
+            <div className="text-2xl sm:text-3xl font-extrabold text-rose-300 font-mono truncate">
+              {formatPKR(metrics.totalSpending)}
             </div>
-            <div className="mt-3 text-[11px] text-amber-400/80 font-medium">
-              Pending collection
+            <div className="mt-3 text-[11px] text-text-muted truncate">
+              Team &amp; shoot expenses
+            </div>
+          </div>
+
+          {/* Card 5: Real Net Revenue (Your Pocket Profit!) */}
+          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-3.5 sm:p-5 border border-accent-gold/40 relative overflow-hidden shadow-xl col-span-2 md:col-span-1">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Net Revenue</span>
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-accent-gold/20 border border-accent-gold/40 text-accent-gold flex items-center justify-center shadow-sm">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-accent-gold font-mono truncate">
+              {formatPKR(metrics.netRevenue)}
+            </div>
+            <div className="mt-3 text-[11px] text-accent-warm font-medium flex items-center justify-between">
+              <span>Real Profit</span>
+              <span className="px-1.5 py-0.5 rounded bg-accent-gold/20 text-[10px] font-bold font-mono">
+                {metrics.profitMargin}% Margin
+              </span>
             </div>
           </div>
         </div>
@@ -1452,15 +1575,17 @@ export default function AdminEventsBudgetPage() {
           ) : (
             <div className="overflow-x-auto touch-pan-x">
               <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to see all financial columns</div>
-              <table className="w-full min-w-[760px] text-left text-xs border-collapse">
+              <table className="w-full min-w-[880px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
                     <th className="px-5 py-3.5">Client &amp; Scope</th>
-                    <th className="px-5 py-3.5">Booking Date</th>
-                    <th className="px-5 py-3.5 text-right">Total</th>
-                    <th className="px-5 py-3.5 text-right">Paid</th>
-                    <th className="px-5 py-3.5 text-right">Remaining</th>
-                    <th className="px-5 py-3.5 text-center">Status</th>
+                    <th className="px-4 py-3.5">Booking Date</th>
+                    <th className="px-4 py-3.5 text-right">Deal Total</th>
+                    <th className="px-4 py-3.5 text-right">Paid</th>
+                    <th className="px-4 py-3.5 text-right">Team Spent</th>
+                    <th className="px-4 py-3.5 text-right">Net Profit</th>
+                    <th className="px-4 py-3.5 text-right">Remaining</th>
+                    <th className="px-4 py-3.5 text-center">Status</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -1469,6 +1594,8 @@ export default function AdminEventsBudgetPage() {
                     const total = Number(evt.total_amount || 0);
                     const paid = Number(evt.paid_amount || 0);
                     const remaining = Math.max(0, total - paid);
+                    const spent = getEventSpending(evt);
+                    const netProfit = total - spent;
                     const percent = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
                     const isFullyPaid = remaining <= 0;
 
@@ -1540,7 +1667,7 @@ export default function AdminEventsBudgetPage() {
                         </td>
 
                         {/* 4. Paid */}
-                        <td className="px-5 py-4 text-right whitespace-nowrap">
+                        <td className="px-4 py-4 text-right whitespace-nowrap">
                           <div className="flex flex-col items-end">
                             <span className={`font-mono text-sm font-extrabold ${paid > 0 ? "text-emerald-400" : "text-text-muted"}`}>
                               {formatPKR(paid)}
@@ -1556,8 +1683,35 @@ export default function AdminEventsBudgetPage() {
                           </div>
                         </td>
 
+                        {/* Team Spent (Editable) */}
+                        <td className="px-4 py-4 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenSpendingModal(evt)}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141414] hover:bg-white/10 border border-white/10 hover:border-accent-gold/40 transition-all font-mono text-xs cursor-pointer group"
+                            title="Click to record or edit team expenses"
+                          >
+                            <span className={spent > 0 ? "text-rose-300 font-bold" : "text-text-muted/60"}>
+                              {spent > 0 ? formatPKR(spent) : "+ Set Spend"}
+                            </span>
+                            <Pencil className="w-2.5 h-2.5 text-text-muted group-hover:text-accent-gold transition-colors" />
+                          </button>
+                        </td>
+
+                        {/* Net Profit (Real Revenue) */}
+                        <td className="px-4 py-4 text-right whitespace-nowrap">
+                          <div className="flex flex-col items-end">
+                            <span className={`font-mono text-sm font-extrabold ${netProfit >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
+                              {formatPKR(netProfit)}
+                            </span>
+                            <span className="text-[9.5px] text-accent-warm/70 font-mono">
+                              {total > 0 ? `${Math.round((netProfit / total) * 100)}% margin` : "0%"}
+                            </span>
+                          </div>
+                        </td>
+
                         {/* 5. Remaining Due */}
-                        <td className="px-5 py-4 text-right whitespace-nowrap font-bold">
+                        <td className="px-4 py-4 text-right whitespace-nowrap font-bold">
                           {isFullyPaid ? (
                             <span className="text-emerald-400 font-semibold text-xs inline-flex items-center gap-1">
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -2151,7 +2305,7 @@ export default function AdminEventsBudgetPage() {
                   <span>Overall Pricing &amp; Payment</span>
                 </span>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
                       Total Deal Amount <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
@@ -2185,6 +2339,23 @@ export default function AdminEventsBudgetPage() {
                       />
                     </div>
                   </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                      Team Spending <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
+                      <input
+                        type="number"
+                        min="0"
+                        value={newEventData.total_spending}
+                        onChange={(e) => setNewEventData({ ...newEventData, total_spending: e.target.value })}
+                        placeholder="0"
+                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Balance Box with Presets */}
@@ -2198,20 +2369,13 @@ export default function AdminEventsBudgetPage() {
                         Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}
                       </span>
                     </div>
-                    <div>
-                      {Number(newEventData.paid_amount || 0) <= 0 ? (
-                        <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">
-                          100% Unpaid
-                        </span>
-                      ) : Number(newEventData.paid_amount || 0) >= Number(newEventData.total_amount || 0) && Number(newEventData.total_amount || 0) > 0 ? (
-                        <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">
-                          Paid in Full
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[9.5px] bg-amber-500/15 border border-amber-500/30 text-amber-300 font-bold">
-                          Partial Due
-                        </span>
-                      )}
+                    <div className="text-right">
+                      <span className="text-[9.5px] uppercase font-bold tracking-widest text-emerald-400 block">
+                        Est. Net Revenue
+                      </span>
+                      <span className="text-base font-bold text-emerald-400 font-mono">
+                        Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.total_spending || 0)).toLocaleString()}
+                      </span>
                     </div>
                   </div>
 
@@ -2850,26 +3014,48 @@ export default function AdminEventsBudgetPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="bg-[#121212] p-2.5 rounded-lg border border-white/5">
-                      <span className="text-[10px] text-text-muted block uppercase font-bold">Total Deal</span>
-                      <span className="text-xs font-mono font-bold text-white">
-                        {formatPKR(total)}
-                      </span>
-                    </div>
-                    <div className="bg-[#121212] p-2.5 rounded-lg border border-emerald-500/10">
-                      <span className="text-[10px] text-emerald-400 block uppercase font-bold">Collected</span>
-                      <span className="text-xs font-mono font-bold text-emerald-300">
-                        {formatPKR(paid)}
-                      </span>
-                    </div>
-                    <div className="bg-[#121212] p-2.5 rounded-lg border border-amber-500/20 bg-amber-950/10">
-                      <span className="text-[10px] text-amber-400 block uppercase font-bold">Balance</span>
-                      <span className="text-xs font-mono font-bold text-amber-300">
-                        {formatPKR(remaining)}
-                      </span>
-                    </div>
-                  </div>
+                  {(() => {
+                    const eventSpent = getEventSpending(ev);
+                    const netProfit = total - eventSpent;
+                    const profitMargin = total > 0 ? Math.round((netProfit / total) * 100) : 0;
+                    return (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                          <div className="bg-[#121212] p-2.5 rounded-lg border border-white/5">
+                            <span className="text-[10px] text-text-muted block uppercase font-bold">Total Deal</span>
+                            <span className="text-xs font-mono font-bold text-white">
+                              {formatPKR(total)}
+                            </span>
+                          </div>
+                          <div className="bg-[#121212] p-2.5 rounded-lg border border-emerald-500/10">
+                            <span className="text-[10px] text-emerald-400 block uppercase font-bold">Collected</span>
+                            <span className="text-xs font-mono font-bold text-emerald-300">
+                              {formatPKR(paid)}
+                            </span>
+                          </div>
+                          <div className="bg-[#121212] p-2.5 rounded-lg border border-amber-500/20">
+                            <span className="text-[10px] text-amber-400 block uppercase font-bold">Team Spent</span>
+                            <span className="text-xs font-mono font-bold text-amber-300">
+                              {formatPKR(eventSpent)}
+                            </span>
+                          </div>
+                          <div className="bg-accent-gold/10 p-2.5 rounded-lg border border-accent-gold/30">
+                            <span className="text-[10px] text-accent-gold block uppercase font-bold">Net Profit</span>
+                            <span className="text-xs font-mono font-bold text-accent-gold">
+                              {formatPKR(netProfit)}
+                            </span>
+                          </div>
+                        </div>
+
+                        {remaining > 0 && (
+                          <div className="flex items-center justify-between text-[11px] px-3 py-1.5 rounded-lg bg-amber-950/20 border border-amber-500/20 text-amber-300 font-mono">
+                            <span>Pending Balance from Client:</span>
+                            <span className="font-bold">{formatPKR(remaining)}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* 4. Payment Installments Ledger */}
@@ -2917,25 +3103,39 @@ export default function AdminEventsBudgetPage() {
               </div>
 
               {/* Footer */}
-              <div className="flex items-center justify-between p-4 sm:p-5 pt-3 sm:pt-4 border-t border-white/10 shrink-0 bg-[#141414]">
-                {remaining > 0 ? (
+              <div className="flex items-center justify-between p-4 sm:p-5 pt-3 sm:pt-4 border-t border-white/10 shrink-0 bg-[#141414] gap-2">
+                <div className="flex items-center gap-2">
+                  {remaining > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompleteDetailsModalOpen(false);
+                        handleOpenPaymentModal(ev);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      <span>+ Record Payment</span>
+                    </button>
+                  ) : (
+                    <span className="text-xs text-emerald-400 font-bold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Fully Cleared</span>
+                    </span>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
                       setCompleteDetailsModalOpen(false);
-                      handleOpenPaymentModal(ev);
+                      handleOpenSpendingModal(ev);
                     }}
-                    className="px-4 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+                    className="px-3.5 py-2 rounded-xl bg-white/5 border border-amber-500/30 text-amber-300 font-bold text-xs uppercase tracking-wider hover:bg-amber-500/15 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
-                    <CreditCard className="w-3.5 h-3.5" />
-                    <span>+ Record Payment</span>
+                    <Users className="w-3.5 h-3.5" />
+                    <span>Team Spent</span>
                   </button>
-                ) : (
-                  <span className="text-xs text-emerald-400 font-bold flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Fully Cleared</span>
-                  </span>
-                )}
+                </div>
 
                 <button
                   type="button"
@@ -2949,6 +3149,148 @@ export default function AdminEventsBudgetPage() {
           </div>
         );
       })()}
+
+      {/* ========================================================================= */}
+      {/* MODAL 6: TEAM SPENDING & EXPENSES */}
+      {/* ========================================================================= */}
+      {spendingModalOpen && activeEventForSpending && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onWheel={(e) => e.stopPropagation()}
+        >
+          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md p-4 sm:p-6 shadow-2xl relative space-y-4 sm:space-y-5 animate-in fade-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                  <Users className="w-4 h-4 text-amber-400" />
+                  <span>Team Spending &amp; Shoot Expenses</span>
+                </h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Record payouts to photographers, videographers &amp; crew.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSpendingModalOpen(false)}
+                className="p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Event Summary Card */}
+            <div className="bg-[#181818] border border-white/10 rounded-xl p-3.5 space-y-2.5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="text-sm font-bold text-white">{activeEventForSpending.client_name}</div>
+                  <div className="text-xs text-text-muted mt-0.5">{activeEventForSpending.event_title || "Wedding Event"}</div>
+                </div>
+                {activeEventForSpending.invoice_no && (
+                  <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-accent-gold">
+                    {activeEventForSpending.invoice_no}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-white/5 text-center">
+                <div className="bg-[#121212] p-2 rounded-lg border border-white/5">
+                  <span className="text-[10px] text-text-muted block uppercase font-bold">Total Deal</span>
+                  <span className="text-xs font-mono font-bold text-white">
+                    {formatPKR(activeEventForSpending.total_amount)}
+                  </span>
+                </div>
+                <div className="bg-[#121212] p-2 rounded-lg border border-emerald-500/10">
+                  <span className="text-[10px] text-emerald-400 block uppercase font-bold">Client Paid</span>
+                  <span className="text-xs font-mono font-bold text-emerald-300">
+                    {formatPKR(activeEventForSpending.paid_amount)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSaveSpending} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5">
+                  Team Spending (Total Expenses)
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400 font-mono">
+                    Rs
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="500"
+                    placeholder="e.g. 15000"
+                    value={spendingAmount}
+                    onChange={(e) => setSpendingAmount(e.target.value)}
+                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-sm text-white font-mono placeholder:text-white/20 transition-all"
+                    autoFocus
+                  />
+                </div>
+                <p className="text-[11px] text-text-muted mt-1.5">
+                  Photographers, videographers, editors, drone operator, travel &amp; album costs.
+                </p>
+              </div>
+
+              {/* Live Net Revenue Preview */}
+              {(() => {
+                const deal = Number(activeEventForSpending.total_amount || 0);
+                const spent = Number(spendingAmount || 0);
+                const net = deal - spent;
+                const margin = deal > 0 ? Math.round((net / deal) * 100) : 0;
+                return (
+                  <div className="p-3 rounded-xl bg-accent-gold/5 border border-accent-gold/20 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] text-accent-gold block uppercase font-bold tracking-wider">
+                        Real Net Revenue (Profit)
+                      </span>
+                      <span className="text-[11px] text-text-muted">
+                        Deal ({formatPKR(deal)}) - Spending ({formatPKR(spent)})
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-sm font-mono font-bold text-accent-gold block">
+                        {formatPKR(net)}
+                      </span>
+                      <span className="text-[10px] text-text-muted">
+                        {margin}% profit margin
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Actions */}
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setSpendingModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingSpending}
+                  className="px-5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
+                >
+                  {submittingSpending ? (
+                    <span>Saving...</span>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Save Spending</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
