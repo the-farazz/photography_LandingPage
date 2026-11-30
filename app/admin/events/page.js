@@ -726,44 +726,105 @@ export default function AdminEventsBudgetPage() {
     });
   }, [events, selectedMonth, statusFilter, searchQuery]);
 
+  // Helper to parse individual day programs from event notes/fields
+  const parseEventPrograms = (ev) => {
+    if (!ev) return [];
+    const notes = String(ev.notes || "");
+    let dates = [];
+    if (notes.includes("[DATES:")) {
+      try {
+        const dPart = notes.split("[DATES:")[1].split("]")[0];
+        dates = dPart.split(",").map((d) => d.trim()).filter(Boolean);
+      } catch {}
+    }
+    if (dates.length === 0 && ev.event_date) {
+      dates = [ev.event_date];
+    }
+
+    const titleParts = (ev.event_title || "").split(/,|&/).map((s) => s.trim()).filter(Boolean);
+    const segments = notes.split("|").map((s) => s.trim());
+    const daySegments = segments.filter((s) => /^Day\s*\d+/i.test(s));
+    const totalDays = Math.max(dates.length, daySegments.length, 1);
+
+    const programs = [];
+    for (let i = 1; i <= totalDays; i++) {
+      const prefix = `day ${i}`;
+      const prefixNoSpace = `day${i}`;
+      const part = daySegments.find((s) => {
+        const lower = s.trim().toLowerCase();
+        return (
+          lower.startsWith(prefix + " ") ||
+          lower.startsWith(prefix + "(") ||
+          lower.startsWith(prefix + ":") ||
+          lower.startsWith(prefixNoSpace)
+        );
+      }) || "";
+
+      let name = "";
+      let dateStr = dates[i - 1] || "";
+      let venue = "";
+      let services = "";
+
+      if (part) {
+        const nameMatch = part.match(/Day\s*\d+\s*\(([^)]+)\)/i);
+        if (nameMatch) name = nameMatch[1].trim();
+
+        const venueMatch = part.match(/@\s*([^\[]+)/);
+        if (venueMatch) venue = venueMatch[1].trim();
+
+        const serviceMatch = part.match(/\[([^\]]+)\]/);
+        if (serviceMatch) services = serviceMatch[1].trim();
+
+        const dateMatch = part.match(/:\s*(\d{4}-\d{2}-\d{2})/);
+        if (dateMatch) dateStr = dateMatch[1].trim();
+      }
+
+      if (!name) {
+        name = titleParts[i - 1] || (totalDays === 1 ? (ev.event_title || "Event") : `Day ${i}`);
+      }
+      if (!venue) {
+        venue = ev.event_location || "Karachi, Pakistan";
+      }
+      if (!services) {
+        services = ev.service_type || "Photography Services";
+      }
+
+      programs.push({
+        dayIndex: i,
+        name,
+        date: dateStr,
+        venue,
+        services,
+      });
+    }
+    return programs;
+  };
+
+  // Helper to extract clean user notes without system metadata
+  const getCleanUserNotes = (notes) => {
+    if (!notes) return "";
+    return String(notes)
+      .replace(/\[DATES:[^\]]*\]/gi, "")
+      .replace(/\[SPENT:[^\]]*\]/gi, "")
+      .replace(/Duration:\s*[^|]+(\|)?/gi, "")
+      .replace(/Day\s*\d+\s*(?:\([^)]*\))?:?[^|]+(\|)?/gi, "")
+      .replace(/\|\s*Album:\s*[^|]+/gi, "")
+      .replace(/Album:\s*[^|]+(\|)?/gi, "")
+      .replace(/\|\s*\|+/g, "|")
+      .replace(/^[\s|]+|[\s|]+$/g, "")
+      .trim();
+  };
+
   // Extract all individual shoot dates (multi-day shoots flattened into chronological items)
   const allShoots = useMemo(() => {
     const list = [];
     events.forEach((ev) => {
-      let dates = [];
-      const notes = ev.notes || "";
-      if (notes.includes("[DATES:")) {
-        try {
-          const dPart = notes.split("[DATES:")[1].split("]")[0];
-          dates = dPart.split(",").map((d) => d.trim()).filter(Boolean);
-        } catch {}
-      }
-      if (dates.length === 0 && ev.event_date) {
-        dates = [ev.event_date];
-      }
+      const programs = parseEventPrograms(ev);
+      const total = Number(ev.total_amount || 0);
+      const paid = Number(ev.paid_amount || 0);
+      const remaining = Math.max(0, total - paid);
 
-      dates.forEach((dStr, idx) => {
-        const total = Number(ev.total_amount || 0);
-        const paid = Number(ev.paid_amount || 0);
-        const remaining = Math.max(0, total - paid);
-
-        // Extract day-specific occasion (e.g. "Mayun" or "Barat")
-        let dayOccasion = "";
-        const dayPattern = new RegExp(`Day\\s*${idx + 1}\\s*\\(([^)]+)\\)`, "i");
-        const m = notes.match(dayPattern);
-        if (m && m[1]) {
-          dayOccasion = m[1].trim();
-        } else if (ev.event_title) {
-          const parts = ev.event_title.split(/,|&/).map((s) => s.trim()).filter(Boolean);
-          if (parts[idx]) {
-            dayOccasion = parts[idx];
-          } else {
-            dayOccasion = ev.event_title;
-          }
-        } else {
-          dayOccasion = "Event";
-        }
-
+      programs.forEach((prog, idx) => {
         list.push({
           shootId: `${ev.id}_${idx}`,
           eventId: ev.id,
@@ -771,21 +832,22 @@ export default function AdminEventsBudgetPage() {
           clientEmail: ev.client_email,
           invoiceNo: ev.invoice_no,
           clientPhone: ev.client_phone,
-          shootDate: dStr,
-          dayIndex: idx + 1,
-          totalDays: dates.length,
-          allDates: dates,
-          dayLabel: dates.length > 1 ? `Day ${idx + 1} of ${dates.length}` : (notes.includes("Duration:") ? notes.match(/Duration: ([^|]+)/)?.[1]?.trim() || "1 Day" : "1 Day"),
-          dayOccasion,
-          scope: ev.service_type || ev.event_title || "Photography Services",
+          shootDate: prog.date || ev.event_date,
+          dayIndex: prog.dayIndex,
+          totalDays: programs.length,
+          allDates: programs.map((p) => p.date).filter(Boolean),
+          dayLabel: programs.length > 1 ? `Day ${prog.dayIndex} of ${programs.length}` : "1 Day",
+          dayOccasion: prog.name,
+          scope: prog.services ? prog.services.replace(/\+/g, " + ") : (ev.service_type || "Photography Services"),
           eventTitle: ev.event_title,
-          location: ev.event_location || "Karachi, Pakistan",
-          notes: notes,
+          location: prog.venue || ev.event_location || "Karachi, Pakistan",
+          notes: ev.notes || "",
           totalAmount: total,
           paidAmount: paid,
           remainingAmount: remaining,
           status: ev.status,
           rawEvent: ev,
+          programs,
         });
       });
     });
@@ -1110,73 +1172,64 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-3.5">
           {/* Card 1: Total Bookings */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
               Total Bookings
             </span>
             <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
               {metrics.totalEvents}
             </div>
-            <div className="mt-2.5 flex items-center gap-1.5 text-[10.5px] text-text-muted flex-wrap">
-              <span className="text-emerald-400 font-bold">{metrics.fullyPaidCount} Paid</span>
-              <span>&bull;</span>
-              <span className="text-amber-400 font-bold">{metrics.partialCount} Partial</span>
-              <span>&bull;</span>
-              <span className="text-rose-400 font-bold">{metrics.unpaidCount} Due</span>
-            </div>
           </div>
 
           {/* Card 2: Total Deal Value */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg">
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-2">
               Total Deal Value
             </span>
             <div className="text-xl sm:text-2xl font-extrabold text-white font-mono whitespace-nowrap">
               {formatPKR(metrics.totalDealValue)}
             </div>
-            <div className="mt-2.5 text-[11px] text-text-muted">
-              Total client contracts
-            </div>
           </div>
 
-          {/* Card 3: Cash Received (Clean: No progress underline) */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/20 relative shadow-lg">
+          {/* Card 3: Cash Received */}
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/20 relative shadow-lg flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-2">
               Cash Received
             </span>
             <div className="text-xl sm:text-2xl font-extrabold text-emerald-400 font-mono whitespace-nowrap">
               {formatPKR(metrics.totalPaid)}
             </div>
-            <div className="mt-2.5 text-[11px] text-text-muted">
-              Collection: <strong className="text-emerald-400 font-mono">{metrics.collectionRate}%</strong>
-            </div>
           </div>
 
           {/* Card 4: Remaining Balance (RED) */}
-          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-rose-500/25 relative shadow-lg">
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-rose-500/25 relative shadow-lg flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400 block mb-2">
               Remaining Balance
             </span>
             <div className="text-xl sm:text-2xl font-extrabold text-rose-400 font-mono whitespace-nowrap">
               {formatPKR(metrics.totalRemaining)}
             </div>
-            <div className="mt-2.5 text-[11px] text-text-muted">
-              Pending collection
+          </div>
+
+          {/* Card 5: Team Spending */}
+          <div className="bg-[#121212] rounded-2xl p-4 sm:p-5 border border-amber-500/20 relative shadow-lg flex flex-col justify-center">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400 block mb-2">
+              Team Spending
+            </span>
+            <div className="text-xl sm:text-2xl font-extrabold text-amber-400 font-mono whitespace-nowrap">
+              {formatPKR(metrics.totalSpending)}
             </div>
           </div>
 
-          {/* Card 5: Real Net Revenue (Includes Team Spend) */}
-          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 border border-accent-gold/40 relative shadow-xl">
+          {/* Card 6: Real Net Revenue */}
+          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 border border-accent-gold/40 relative shadow-xl flex flex-col justify-center">
             <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold block mb-2">
               Net Revenue
             </span>
             <div className="text-xl sm:text-2xl font-extrabold text-accent-gold font-mono whitespace-nowrap">
               {formatPKR(metrics.netRevenue)}
-            </div>
-            <div className="mt-2.5 text-[11px] text-text-muted font-medium">
-              Team Spent: <strong className="text-white font-mono">{formatPKR(metrics.totalSpending)}</strong>
             </div>
           </div>
         </div>
@@ -2638,35 +2691,88 @@ export default function AdminEventsBudgetPage() {
                     </div>
 
                     <div className="space-y-1.5 pt-0.5">
-                      {activeShootForDetails.allDates.map((dStr, idx) => {
-                        const dObj = formatEventDateWithDay(dStr);
-                        const st = getShootStatus(dStr);
+                      {activeShootForDetails.programs && activeShootForDetails.programs.length > 0
+                        ? activeShootForDetails.programs.map((prog, idx) => {
+                            const dObj = formatEventDateWithDay(prog.date);
+                            const st = getShootStatus(prog.date);
+                            const isCurrent = prog.dayIndex === activeShootForDetails.dayIndex;
 
-                        return (
-                          <div
-                            key={idx}
-                            className="flex items-center justify-between p-2.5 rounded-lg bg-[#141414] border border-white/5 text-text-muted"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/5 text-text-muted border border-white/10">
-                                Day {idx + 1}
-                              </span>
-                              <div>
-                                <span className="text-xs font-mono font-bold text-white block">
-                                  {dObj.date}
-                                </span>
-                                <span className="text-[10px] text-text-muted">
-                                  {dObj.weekday}
+                            return (
+                              <div
+                                key={idx}
+                                className={`p-2.5 rounded-lg border transition-all ${
+                                  isCurrent
+                                    ? "bg-accent-gold/10 border-accent-gold/40 shadow-sm"
+                                    : "bg-[#141414] border-white/5"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                                        isCurrent
+                                          ? "bg-accent-gold text-bg-primary border-accent-gold"
+                                          : "bg-white/5 text-text-muted border-white/10"
+                                      }`}
+                                    >
+                                      Day {prog.dayIndex}
+                                    </span>
+                                    <span className="text-xs font-bold text-white">
+                                      {prog.name}
+                                    </span>
+                                  </div>
+                                  <span className={`px-2 py-0.5 rounded-full text-[9px] border font-bold ${st.color}`}>
+                                    {st.label}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 mt-1.5 border-t border-white/5 text-[11px]">
+                                  <div className="flex items-center gap-1 font-mono text-white/90">
+                                    <Calendar className="w-3 h-3 text-accent-gold/80 shrink-0" />
+                                    <span>{dObj.date}</span>
+                                    {dObj.weekday && <span className="text-[10px] text-text-muted">({dObj.weekday})</span>}
+                                  </div>
+                                  <div className="flex items-center gap-1 text-white/90 truncate" title={prog.venue}>
+                                    <MapPin className="w-3 h-3 text-accent-gold/80 shrink-0" />
+                                    <span className="truncate">{prog.venue}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 text-text-muted truncate" title={prog.services}>
+                                    <Camera className="w-3 h-3 text-accent-gold/80 shrink-0" />
+                                    <span className="truncate">{prog.services ? prog.services.replace(/\+/g, " + ") : "Photography"}</span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
+                        : activeShootForDetails.allDates.map((dStr, idx) => {
+                            const dObj = formatEventDateWithDay(dStr);
+                            const st = getShootStatus(dStr);
+
+                            return (
+                              <div
+                                key={idx}
+                                className="flex items-center justify-between p-2.5 rounded-lg bg-[#141414] border border-white/5 text-text-muted"
+                              >
+                                <div className="flex items-center gap-2.5">
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/5 text-text-muted border border-white/10">
+                                    Day {idx + 1}
+                                  </span>
+                                  <div>
+                                    <span className="text-xs font-mono font-bold text-white block">
+                                      {dObj.date}
+                                    </span>
+                                    <span className="text-[10px] text-text-muted">
+                                      {dObj.weekday}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <span className={`px-2 py-0.5 rounded-full text-[9px] border font-bold ${st.color}`}>
+                                  {st.label}
                                 </span>
                               </div>
-                            </div>
-
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] border font-bold ${st.color}`}>
-                              {st.label}
-                            </span>
-                          </div>
-                        );
-                      })}
+                            );
+                          })}
                     </div>
                   </div>
                 ) : (
@@ -2691,7 +2797,7 @@ export default function AdminEventsBudgetPage() {
 
                 <div className="bg-[#181818] border border-white/10 rounded-xl p-3 space-y-1">
                   <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider block">
-                    Location / Venue
+                    {activeShootForDetails.totalDays > 1 ? `Location / Venue (Day ${activeShootForDetails.dayIndex})` : "Location / Venue"}
                   </span>
                   <div className="flex items-center gap-2 text-xs text-white">
                     <MapPin className="w-3.5 h-3.5 text-accent-gold shrink-0" />
@@ -2701,7 +2807,7 @@ export default function AdminEventsBudgetPage() {
 
                 <div className="bg-[#181818] border border-white/10 rounded-xl p-3 space-y-1">
                   <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider block">
-                    Service Scope
+                    {activeShootForDetails.totalDays > 1 ? `Service Scope (Day ${activeShootForDetails.dayIndex})` : "Service Scope"}
                   </span>
                   <div className="flex items-center gap-2 text-xs text-white">
                     <Camera className="w-3.5 h-3.5 text-accent-gold shrink-0" />
@@ -2711,10 +2817,7 @@ export default function AdminEventsBudgetPage() {
 
                 {/* Special Notes & Instructions if any */}
                 {(() => {
-                  const cleanNotes = (activeShootForDetails.notes || "")
-                    .replace(/\[DATES:[^\]]+\]/g, "")
-                    .replace(/Duration:\s*[^|]+(\|)?/g, "")
-                    .trim();
+                  const cleanNotes = getCleanUserNotes(activeShootForDetails.notes);
                   if (!cleanNotes) return null;
                   return (
                     <div className="bg-[#181818] border border-white/10 rounded-xl p-3 space-y-1">
@@ -2765,22 +2868,8 @@ export default function AdminEventsBudgetPage() {
         const remaining = Math.max(0, Number(ev.remaining_amount ?? (total - paid)));
         const isFullyPaid = remaining <= 0 && total > 0;
 
-        let dates = [];
-        const notes = ev.notes || "";
-        if (notes.includes("[DATES:")) {
-          try {
-            const dPart = notes.split("[DATES:")[1].split("]")[0];
-            dates = dPart.split(",").map((d) => d.trim()).filter(Boolean);
-          } catch {}
-        }
-        if (dates.length === 0 && ev.event_date) {
-          dates = [ev.event_date];
-        }
-
-        const cleanNotes = notes
-          .replace(/\[DATES:[^\]]+\]/g, "")
-          .replace(/Duration:\s*[^|]+(\|)?/g, "")
-          .trim();
+        const programs = parseEventPrograms(ev);
+        const cleanNotes = getCleanUserNotes(ev.notes);
 
         return (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
@@ -2853,52 +2942,69 @@ export default function AdminEventsBudgetPage() {
                       </div>
                     ) : null}
 
-                    <div className="flex items-center justify-between p-2 rounded-lg bg-[#141414] border border-white/5 sm:col-span-2">
-                      <span className="text-text-muted">Location / Venue:</span>
-                      <span className="text-white font-medium flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-accent-gold/70 shrink-0" />
-                        <span>{ev.event_location || "Karachi, Pakistan"}</span>
-                      </span>
-                    </div>
+                    {programs.length <= 1 ? (
+                      <div className="flex items-center justify-between p-2 rounded-lg bg-[#141414] border border-white/5 sm:col-span-2">
+                        <span className="text-text-muted">Location / Venue:</span>
+                        <span className="text-white font-medium flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-accent-gold/70 shrink-0" />
+                          <span>{programs[0]?.venue || ev.event_location || "Karachi, Pakistan"}</span>
+                        </span>
+                      </div>
+                    ) : null}
                   </div>
                 </div>
 
-                {/* 2. Shoot Dates & Coverage */}
+                {/* 2. Shoot Schedule & Program Breakdown */}
                 <div className="bg-[#181818] border border-white/10 rounded-xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
-                      Shoot Dates ({dates.length} {dates.length > 1 ? "Days" : "Day"})
+                      Shoot Schedule ({programs.length} {programs.length > 1 ? "Days" : "Day"})
                     </span>
                     <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-accent-gold/10 text-accent-gold border border-accent-gold/20">
                       {ev.service_type || ev.event_title || "Photography"}
                     </span>
                   </div>
 
-                  <div className="space-y-1.5">
-                    {dates.map((dStr, idx) => {
-                      const dObj = formatEventDateWithDay(dStr);
-                      const st = getShootStatus(dStr);
+                  <div className="space-y-2">
+                    {programs.map((prog, idx) => {
+                      const dObj = formatEventDateWithDay(prog.date);
+                      const st = getShootStatus(prog.date);
                       return (
                         <div
                           key={idx}
-                          className="flex items-center justify-between p-2.5 rounded-lg bg-[#141414] border border-white/5"
+                          className="p-3 bg-[#141414] border border-white/5 rounded-xl space-y-2 hover:border-white/10 transition-all"
                         >
-                          <div className="flex items-center gap-2.5">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white/5 border border-white/10 text-text-muted">
-                              Day {idx + 1}
-                            </span>
-                            <div>
-                              <span className="text-xs font-mono font-bold text-white block">
-                                {dObj.date}
+                          {/* Top row: Day badge, Occasion name, and Status badge */}
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-accent-gold/15 border border-accent-gold/30 text-accent-gold">
+                                Day {prog.dayIndex}
                               </span>
-                              <span className="text-[10px] text-text-muted">
-                                {dObj.weekday}
+                              <span className="text-xs font-bold text-white tracking-wide">
+                                {prog.name}
                               </span>
                             </div>
+                            <span className={`px-2.5 py-0.5 rounded-full text-[9px] border font-bold ${st.color}`}>
+                              {st.label}
+                            </span>
                           </div>
-                          <span className={`px-2.5 py-0.5 rounded-full text-[9px] border font-bold ${st.color}`}>
-                            {st.label}
-                          </span>
+
+                          {/* Detail row: Date, Venue, Services */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-white/5 text-[11px]">
+                            <div className="flex items-center gap-1.5 font-mono text-white/90">
+                              <Calendar className="w-3.5 h-3.5 text-accent-gold/80 shrink-0" />
+                              <span>{dObj.date || "Date TBD"}</span>
+                              {dObj.weekday && <span className="text-[10px] text-text-muted">({dObj.weekday})</span>}
+                            </div>
+                            <div className="flex items-center gap-1.5 text-white/90 truncate" title={prog.venue}>
+                              <MapPin className="w-3.5 h-3.5 text-accent-gold/80 shrink-0" />
+                              <span className="truncate">{prog.venue || "Venue TBD"}</span>
+                            </div>
+                            <div className="flex items-center gap-1.5 text-text-muted truncate" title={prog.services}>
+                              <Camera className="w-3.5 h-3.5 text-accent-gold/80 shrink-0" />
+                              <span className="truncate">{prog.services ? prog.services.replace(/\+/g, " + ") : "Photography"}</span>
+                            </div>
+                          </div>
                         </div>
                       );
                     })}
@@ -2907,9 +3013,9 @@ export default function AdminEventsBudgetPage() {
                   {cleanNotes && (
                     <div className="pt-2 border-t border-white/5">
                       <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider block mb-1">
-                        Notes &amp; Scope
+                        Special Notes / Instructions
                       </span>
-                      <p className="text-xs text-text-muted/90 bg-[#141414] p-2.5 rounded-lg border border-white/5 leading-relaxed">
+                      <p className="text-xs text-text-muted/90 bg-[#141414] p-2.5 rounded-lg border border-white/5 leading-relaxed whitespace-pre-wrap">
                         {cleanNotes}
                       </p>
                     </div>
