@@ -731,6 +731,24 @@ export default function AdminEventsBudgetPage() {
         const total = Number(ev.total_amount || 0);
         const paid = Number(ev.paid_amount || 0);
         const remaining = Math.max(0, total - paid);
+
+        // Extract day-specific occasion (e.g. "Mayun" or "Barat")
+        let dayOccasion = "";
+        const dayPattern = new RegExp(`Day\\s*${idx + 1}\\s*\\(([^)]+)\\)`, "i");
+        const m = notes.match(dayPattern);
+        if (m && m[1]) {
+          dayOccasion = m[1].trim();
+        } else if (ev.event_title) {
+          const parts = ev.event_title.split(/,|&/).map((s) => s.trim()).filter(Boolean);
+          if (parts[idx]) {
+            dayOccasion = parts[idx];
+          } else {
+            dayOccasion = ev.event_title;
+          }
+        } else {
+          dayOccasion = "Event";
+        }
+
         list.push({
           shootId: `${ev.id}_${idx}`,
           eventId: ev.id,
@@ -743,6 +761,7 @@ export default function AdminEventsBudgetPage() {
           totalDays: dates.length,
           allDates: dates,
           dayLabel: dates.length > 1 ? `Day ${idx + 1} of ${dates.length}` : (notes.includes("Duration:") ? notes.match(/Duration: ([^|]+)/)?.[1]?.trim() || "1 Day" : "1 Day"),
+          dayOccasion,
           scope: ev.service_type || ev.event_title || "Photography Services",
           eventTitle: ev.event_title,
           location: ev.event_location || "Karachi, Pakistan",
@@ -1096,7 +1115,7 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5">
           {/* Card 1: Total Bookings */}
           <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
             <div className="flex items-center justify-between mb-3">
@@ -1119,7 +1138,7 @@ export default function AdminEventsBudgetPage() {
             </div>
           </div>
 
-          {/* Card 2: Total Deal Value (Corrected from confusing 'Total Revenue') */}
+          {/* Card 2: Total Deal Value */}
           <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-white/10 relative overflow-hidden shadow-lg">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
@@ -1153,7 +1172,7 @@ export default function AdminEventsBudgetPage() {
             <div className="mt-2.5">
               <div className="flex justify-between text-[10px] text-text-muted font-bold mb-1">
                 <span>Rate ({metrics.collectionRate}%)</span>
-                <span className="text-amber-400 font-mono">Due: {formatPKR(metrics.totalRemaining)}</span>
+                <span className="text-rose-400 font-mono">Due: {formatPKR(metrics.totalRemaining)}</span>
               </div>
               <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden">
                 <div
@@ -1164,17 +1183,35 @@ export default function AdminEventsBudgetPage() {
             </div>
           </div>
 
-          {/* Card 4: Total Spending (Team & Shoot Costs) */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-rose-500/20 relative overflow-hidden shadow-lg">
+          {/* Card 4: Remaining Balance (RED as requested) */}
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-rose-500/25 relative overflow-hidden shadow-lg">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400">
-                Total Spending
+                Remaining Balance
               </span>
               <div className="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-400 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-rose-400 font-mono truncate">
+              {formatPKR(metrics.totalRemaining)}
+            </div>
+            <div className="mt-3 text-[11px] text-text-muted">
+              Pending collection
+            </div>
+          </div>
+
+          {/* Card 5: Total Spending (Team & Shoot Costs) */}
+          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-5 border border-amber-500/20 relative overflow-hidden shadow-lg">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                Total Spending
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center">
                 <Users className="w-4 h-4" />
               </div>
             </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-rose-300 font-mono truncate">
+            <div className="text-2xl sm:text-3xl font-extrabold text-amber-300 font-mono truncate">
               {formatPKR(metrics.totalSpending)}
             </div>
             <div className="mt-3 text-[11px] text-text-muted truncate">
@@ -1182,8 +1219,8 @@ export default function AdminEventsBudgetPage() {
             </div>
           </div>
 
-          {/* Card 5: Real Net Revenue (Your Pocket Profit!) */}
-          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-3.5 sm:p-5 border border-accent-gold/40 relative overflow-hidden shadow-xl col-span-2 md:col-span-1">
+          {/* Card 6: Real Net Revenue (Your Pocket Profit!) */}
+          <div className="bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-3.5 sm:p-5 border border-accent-gold/40 relative overflow-hidden shadow-xl">
             <div className="flex items-center justify-between mb-3">
               <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -1414,12 +1451,12 @@ export default function AdminEventsBudgetPage() {
           ) : (
             <div className="overflow-x-auto touch-pan-x">
               <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to see all financial columns</div>
-              <table className="w-full min-w-[760px] text-left text-xs border-collapse">
+              <table className="w-full min-w-[680px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
                     <th className="px-5 py-3.5">Shoot Date</th>
-                    <th className="px-5 py-3.5">Client &amp; Contact</th>
-                    <th className="px-5 py-3.5">Event &amp; Scope</th>
+                    <th className="px-5 py-3.5">Client</th>
+                    <th className="px-5 py-3.5">Event</th>
                     <th className="px-5 py-3.5">Shoot Status</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -1448,49 +1485,23 @@ export default function AdminEventsBudgetPage() {
                           </div>
                         </td>
 
-                        {/* 2. Client Name & Contact / WhatsApp */}
-                        <td className="px-5 py-4">
-                          <div className="flex flex-col gap-1">
-                            <span className="font-bold text-white text-[13.5px]">
-                              {shoot.clientName}
-                            </span>
-                            {shoot.clientPhone ? (
-                              <div className="flex items-center gap-2">
-                                <a
-                                  href={`https://wa.me/${shoot.clientPhone.replace(/[^0-9]/g, "")}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
-                                  title="Chat on WhatsApp"
-                                >
-                                  <MessageCircle className="w-3 h-3 text-emerald-400" />
-                                  <span>{shoot.clientPhone}</span>
-                                </a>
-                              </div>
-                            ) : (
-                              <span className="text-[10px] text-text-muted/50 italic">
-                                No phone recorded
-                              </span>
-                            )}
-                          </div>
+                        {/* 2. Client Name (Clean: Name only, contact in Details) */}
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <span className="font-bold text-white text-[13.5px]">
+                            {shoot.clientName}
+                          </span>
                         </td>
 
-                        {/* 3. Event & Scope (Day label + Service scope) */}
-                        <td className="px-5 py-4">
-                          <div className="flex flex-col gap-0.5">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="px-2 py-0.5 rounded-md bg-accent-gold/15 text-accent-gold font-bold text-[10px] border border-accent-gold/30">
-                                {shoot.dayLabel}
+                        {/* 3. Event Occasion (Clean: Day X + occasion only, no repeating strings or service clutter) */}
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            {shoot.totalDays > 1 && (
+                              <span className="px-1.5 py-0.5 rounded bg-accent-gold/15 text-accent-gold font-bold text-[10px] border border-accent-gold/30">
+                                Day {shoot.dayIndex}
                               </span>
-                              {shoot.eventTitle && shoot.eventTitle !== shoot.scope && (
-                                <span className="font-semibold text-white text-xs">
-                                  {shoot.eventTitle}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[11px] text-text-muted flex items-center gap-1 mt-0.5">
-                              <Camera className="w-3 h-3 text-accent-gold/60 shrink-0" />
-                              <span className="truncate max-w-xs">{shoot.scope}</span>
+                            )}
+                            <span className="font-bold text-white text-xs">
+                              {shoot.dayOccasion}
                             </span>
                           </div>
                         </td>
@@ -1575,17 +1586,16 @@ export default function AdminEventsBudgetPage() {
           ) : (
             <div className="overflow-x-auto touch-pan-x">
               <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to see all financial columns</div>
-              <table className="w-full min-w-[880px] text-left text-xs border-collapse">
+              <table className="w-full min-w-[780px] text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
-                    <th className="px-5 py-3.5">Client &amp; Scope</th>
+                    <th className="px-5 py-3.5">Client</th>
                     <th className="px-4 py-3.5">Booking Date</th>
                     <th className="px-4 py-3.5 text-right">Deal Total</th>
                     <th className="px-4 py-3.5 text-right">Paid</th>
                     <th className="px-4 py-3.5 text-right">Team Spent</th>
                     <th className="px-4 py-3.5 text-right">Net Profit</th>
                     <th className="px-4 py-3.5 text-right">Remaining</th>
-                    <th className="px-4 py-3.5 text-center">Status</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -1604,9 +1614,9 @@ export default function AdminEventsBudgetPage() {
                         key={evt.id}
                         className="hover:bg-white/[0.03] transition-colors"
                       >
-                        {/* 1. Client & Scope */}
+                        {/* 1. Client & Event Occasion (Clean: Name, Invoice, Occasion only) */}
                         <td className="px-5 py-4">
-                          <div className="flex flex-col gap-1">
+                          <div className="flex flex-col gap-0.5">
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
@@ -1625,44 +1635,24 @@ export default function AdminEventsBudgetPage() {
                                 </span>
                               )}
                             </div>
-
-                            {/* Service Type (No duplicate strings) */}
-                            <div className="flex items-center gap-2 text-xs text-text-muted">
-                              <Camera className="w-3 h-3 text-accent-gold/70 shrink-0" />
-                              <span>{evt.service_type || evt.event_title || "Photography Services"}</span>
-                            </div>
-
-                            {evt.event_title && evt.event_title !== evt.service_type && (
-                              <span className="text-[11px] text-text-muted/70 italic">
+                            {evt.event_title && (
+                              <span className="text-[11px] text-text-muted font-medium">
                                 {evt.event_title}
                               </span>
                             )}
-
-                            {evt.client_phone && (
-                              <span className="flex items-center gap-1 font-mono text-[10px] text-text-muted/80">
-                                <Phone className="w-2.5 h-2.5 text-accent-gold/60" />
-                                {evt.client_phone}
-                              </span>
-                            )}
                           </div>
                         </td>
 
-                        {/* 2. Booking Date */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <div className="flex flex-col">
-                            <span className="font-bold text-white text-xs font-mono flex items-center gap-1.5">
-                              <Calendar className="w-3 h-3 text-accent-gold/70" />
-                              <span>{formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}</span>
-                            </span>
-                            <span className="text-[10px] text-text-muted flex items-center gap-1 mt-0.5">
-                              <MapPin className="w-2.5 h-2.5 text-text-muted/60" />
-                              {evt.event_location || "Karachi, Pakistan"}
-                            </span>
-                          </div>
+                        {/* 2. Booking Date (Clean: Date only, venue in Details) */}
+                        <td className="px-4 py-4 whitespace-nowrap">
+                          <span className="font-bold text-white text-xs font-mono flex items-center gap-1.5">
+                            <Calendar className="w-3 h-3 text-accent-gold/70" />
+                            <span>{formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}</span>
+                          </span>
                         </td>
 
                         {/* 3. Deal Total */}
-                        <td className="px-5 py-4 text-right font-extrabold text-white font-mono text-sm whitespace-nowrap">
+                        <td className="px-4 py-4 text-right font-extrabold text-white font-mono text-sm whitespace-nowrap">
                           {formatPKR(total)}
                         </td>
 
@@ -1710,7 +1700,7 @@ export default function AdminEventsBudgetPage() {
                           </div>
                         </td>
 
-                        {/* 5. Remaining Due */}
+                        {/* 5. Remaining Due (Red as requested) */}
                         <td className="px-4 py-4 text-right whitespace-nowrap font-bold">
                           {isFullyPaid ? (
                             <span className="text-emerald-400 font-semibold text-xs inline-flex items-center gap-1">
@@ -1718,33 +1708,13 @@ export default function AdminEventsBudgetPage() {
                               <span>Cleared</span>
                             </span>
                           ) : (
-                            <span className="text-amber-300 font-extrabold font-mono text-sm">
+                            <span className="text-rose-400 font-extrabold font-mono text-sm">
                               {formatPKR(remaining)}
                             </span>
                           )}
                         </td>
 
-                        {/* 6. Status */}
-                        <td className="px-5 py-4 text-center whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                              isFullyPaid
-                                ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
-                                : paid > 0
-                                ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
-                                : "bg-rose-500/10 text-rose-400 border border-rose-500/30"
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                isFullyPaid ? "bg-emerald-400" : paid > 0 ? "bg-amber-400" : "bg-rose-400"
-                              }`}
-                            />
-                            {evt.status || (isFullyPaid ? "FULLY PAID" : paid > 0 ? "PARTIALLY PAID" : "UNPAID")}
-                          </span>
-                        </td>
-
-                        {/* 7. Actions */}
+                        {/* 6. Actions */}
                         <td className="px-5 py-4 text-right whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             {!isFullyPaid && (
