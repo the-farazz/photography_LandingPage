@@ -1548,33 +1548,19 @@ export default function AdminEventsBudgetPage() {
                         key={evt.id}
                         className="hover:bg-white/[0.03] transition-colors"
                       >
-                        {/* 1. Client & Event Occasion (Clean: Name, Invoice, Occasion only) */}
-                        <td className="px-5 py-4">
-                          <div className="flex flex-col gap-0.5">
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveEventForCompleteDetails(evt);
-                                  setCompleteDetailsModalOpen(true);
-                                }}
-                                className="font-bold text-white text-[13.5px] hover:text-accent-gold transition-colors text-left cursor-pointer"
-                                title="Click to view complete event details"
-                              >
-                                {evt.client_name}
-                              </button>
-                              {evt.invoice_no && (
-                                <span className="font-mono text-[9.5px] text-accent-gold bg-accent-gold/10 px-1.5 py-0.2 rounded border border-accent-gold/20">
-                                  {evt.invoice_no}
-                                </span>
-                              )}
-                            </div>
-                            {evt.event_title && (
-                              <span className="text-[11px] text-text-muted font-medium">
-                                {evt.event_title}
-                              </span>
-                            )}
-                          </div>
+                        {/* 1. Client Name Only (Clean: Invoice & Events inside Details) */}
+                        <td className="px-5 py-4 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveEventForCompleteDetails(evt);
+                              setCompleteDetailsModalOpen(true);
+                            }}
+                            className="font-bold text-white text-[13.5px] hover:text-accent-gold transition-colors text-left cursor-pointer"
+                            title="Click to view complete event details"
+                          >
+                            {evt.client_name}
+                          </button>
                         </td>
 
                         {/* 2. Booking Date (Clean: No calendar icon) */}
