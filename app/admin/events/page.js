@@ -1970,7 +1970,7 @@ export default function AdminEventsBudgetPage() {
                     className="px-3 py-1.5 rounded-xl bg-accent-gold/15 border border-accent-gold/40 hover:bg-accent-gold/25 text-accent-gold text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Add Program / Day</span>
+                    <span>Add Program</span>
                   </button>
                 </div>
 
@@ -1986,7 +1986,7 @@ export default function AdminEventsBudgetPage() {
                           {idx + 1}
                         </span>
                         <span className="text-xs font-bold text-white uppercase tracking-wider">
-                          Day {idx + 1} Program: <strong className="text-accent-gold font-bold">{prog.name || "Event"}</strong>
+                          Program {idx + 1}: <strong className="text-accent-gold font-bold">{prog.name || "Event"}</strong>
                         </span>
                       </div>
 
@@ -2132,6 +2132,16 @@ export default function AdminEventsBudgetPage() {
                     </div>
                   </div>
                 ))}
+
+                {/* Add Program Button (Bottom of list: No need to scroll up!) */}
+                <button
+                  type="button"
+                  onClick={handleAddProgram}
+                  className="w-full py-2.5 rounded-xl border border-dashed border-accent-gold/40 hover:border-accent-gold bg-accent-gold/5 hover:bg-accent-gold/15 text-accent-gold text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Program</span>
+                </button>
               </div>
 
               {/* 4. Overall Pricing & Payment */}
