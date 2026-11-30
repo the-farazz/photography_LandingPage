@@ -1,6 +1,5 @@
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import "./globals.css";
-import "lenis/dist/lenis.css";
 import LenisProvider from "@/components/LenisProvider";
 import { JsonLd } from "@/components/JsonLd";
 import AnalyticsTracker from "@/components/AnalyticsTracker";

@@ -9,17 +9,20 @@ export default function Navbar() {
   const navRef = useRef(null);
   const mobileMenuRef = useRef(null);
 
-  // Handle background blur on scroll
+  // Handle background blur on scroll (GPU RAF Throttled & Passive)
   useEffect(() => {
+    let ticking = false;
     const handleScroll = () => {
-      if (window.scrollY > 50) {
-        setScrolled(true);
-      } else {
-        setScrolled(false);
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          setScrolled(window.scrollY > 50);
+          ticking = false;
+        });
+        ticking = true;
       }
     };
     handleScroll(); // Call on mount to set initial state correctly
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
