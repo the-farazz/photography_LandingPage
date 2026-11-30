@@ -95,10 +95,10 @@ export default function AdminEventsBudgetPage() {
   ]);
 
   const PROGRAM_PRESETS = [
-    "Mayun",
-    "Mehndi",
     "Barat",
     "Walima",
+    "Mehndi",
+    "Mayun",
     "Engagement",
     "Qawwali / Sangeet",
     "Birthday",
@@ -240,7 +240,7 @@ export default function AdminEventsBudgetPage() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Lock background page scroll whenever any modal is open
+  // Lock background page scroll whenever any modal is open (Bulletproof position:fixed scroll freeze)
   useEffect(() => {
     const isAnyModalOpen =
       newEventModalOpen ||
@@ -250,14 +250,32 @@ export default function AdminEventsBudgetPage() {
       completeDetailsModalOpen;
 
     if (isAnyModalOpen) {
-      const prevBodyOverflow = document.body.style.overflow;
+      const scrollY = window.scrollY;
+      const prevPosition = document.body.style.position;
+      const prevTop = document.body.style.top;
+      const prevLeft = document.body.style.left;
+      const prevRight = document.body.style.right;
+      const prevWidth = document.body.style.width;
+      const prevOverflow = document.body.style.overflow;
       const prevHtmlOverflow = document.documentElement.style.overflow;
+
+      document.body.style.position = "fixed";
+      document.body.style.top = `-${scrollY}px`;
+      document.body.style.left = "0";
+      document.body.style.right = "0";
+      document.body.style.width = "100%";
       document.body.style.overflow = "hidden";
       document.documentElement.style.overflow = "hidden";
 
       return () => {
-        document.body.style.overflow = prevBodyOverflow || "";
+        document.body.style.position = prevPosition || "";
+        document.body.style.top = prevTop || "";
+        document.body.style.left = prevLeft || "";
+        document.body.style.right = prevRight || "";
+        document.body.style.width = prevWidth || "";
+        document.body.style.overflow = prevOverflow || "";
         document.documentElement.style.overflow = prevHtmlOverflow || "";
+        window.scrollTo(0, scrollY);
       };
     }
   }, [
@@ -1812,17 +1830,18 @@ export default function AdminEventsBudgetPage() {
       {/* ========================================================================= */}
       {newEventModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden overscroll-none"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden overscroll-none touch-none"
           onClick={(e) => {
             if (e.target === e.currentTarget) setNewEventModalOpen(false);
           }}
           onWheel={(e) => {
-            if (e.target === e.currentTarget) e.preventDefault();
+            e.stopPropagation();
           }}
         >
           <form
             onSubmit={handleCreateNewEvent}
             onClick={(e) => e.stopPropagation()}
+            onWheel={(e) => e.stopPropagation()}
             className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col h-[90vh] sm:h-[86vh] max-h-[90vh] sm:max-h-[86vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Pinned Header */}
@@ -1850,7 +1869,16 @@ export default function AdminEventsBudgetPage() {
             </div>
 
             {/* Scrollable Form Body */}
-            <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4 overscroll-contain touch-pan-y [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent">
+            <div
+              className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4 overscroll-contain touch-pan-y [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:bg-accent-gold/40 hover:[&::-webkit-scrollbar-thumb]:bg-accent-gold [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5"
+              style={{
+                scrollbarWidth: "thin",
+                scrollbarColor: "rgba(212, 175, 55, 0.4) rgba(255, 255, 255, 0.05)",
+              }}
+              onWheel={(e) => {
+                e.stopPropagation();
+              }}
+            >
               {/* 1. Client Information (Only 2 Fields - Name & Phone) */}
               <div className="p-4 bg-[#181818] border border-white/10 rounded-xl space-y-3">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
@@ -1972,31 +2000,49 @@ export default function AdminEventsBudgetPage() {
                       )}
                     </div>
 
-                    {/* Program Occasion / Name Chips */}
+                    {/* Program Occasion / Function Dropdown Field (Matches all other form fields) */}
                     <div>
-                      <div className="flex items-center gap-1.5 flex-wrap mb-2">
-                        {PROGRAM_PRESETS.map((preset) => (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => handleUpdateProgram(idx, "name", preset)}
-                            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-semibold border transition-all cursor-pointer ${
-                              prog.name === preset
-                                ? "bg-accent-gold text-bg-primary border-accent-gold font-bold shadow-sm"
-                                : "bg-[#141414] text-text-muted border-white/10 hover:text-white hover:border-white/20"
-                            }`}
-                          >
-                            {preset}
-                          </button>
-                        ))}
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                        Event Occasion / Function
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={PROGRAM_PRESETS.includes(prog.name) ? prog.name : (prog.name ? "Custom" : "Barat")}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (val === "Custom") {
+                              handleUpdateProgram(idx, "name", "");
+                            } else {
+                              handleUpdateProgram(idx, "name", val);
+                            }
+                          }}
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all font-medium cursor-pointer appearance-none pr-9"
+                        >
+                          {PROGRAM_PRESETS.map((preset) => (
+                            <option key={preset} value={preset} className="bg-[#181818] text-white">
+                              {preset}
+                            </option>
+                          ))}
+                          <option value="Custom" className="bg-[#181818] text-accent-gold font-bold">
+                            Custom / Other Occasion...
+                          </option>
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
-                      <input
-                        type="text"
-                        value={prog.name}
-                        onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
-                        placeholder="Program Name (e.g. Barat, Mehndi, Birthday)"
-                        className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
-                      />
+
+                      {/* If custom is chosen or typed name not in presets, show clean custom input */}
+                      {(!PROGRAM_PRESETS.includes(prog.name) || prog.name === "") && (
+                        <div className="mt-2">
+                          <input
+                            type="text"
+                            value={prog.name}
+                            onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
+                            placeholder="Type custom program name (e.g. Nikkah, Bridal Shower, Reception)"
+                            className="w-full px-3.5 py-2 rounded-xl bg-[#141414] border border-accent-gold/40 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold focus:outline-none transition-all font-medium"
+                            autoFocus
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Shoot Date & Venue (Row) */}
@@ -2014,7 +2060,7 @@ export default function AdminEventsBudgetPage() {
                             } catch {}
                           }}
                           onChange={(e) => handleUpdateProgram(idx, "date", e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
                         />
                       </div>
 
@@ -2027,7 +2073,7 @@ export default function AdminEventsBudgetPage() {
                           value={prog.venue || ""}
                           onChange={(e) => handleUpdateProgram(idx, "venue", e.target.value)}
                           placeholder="e.g. Marina Banquet / Home"
-                          className="w-full px-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
                         />
                       </div>
                     </div>
