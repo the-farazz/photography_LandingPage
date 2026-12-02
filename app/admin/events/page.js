@@ -39,7 +39,11 @@ import {
   MessageCircle,
   Pencil,
   Users,
+  Download,
 } from "lucide-react";
+import InvoiceDocument from "@/components/admin/InvoiceDocument";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
 
 export default function AdminEventsBudgetPage() {
   const [events, setEvents] = useState([]);
@@ -323,6 +327,147 @@ export default function AdminEventsBudgetPage() {
   // Complete Event Details Modal state (Full 360 Event Dossier: Client, All Dates, Financials, Installments)
   const [completeDetailsModalOpen, setCompleteDetailsModalOpen] = useState(false);
   const [activeEventForCompleteDetails, setActiveEventForCompleteDetails] = useState(null);
+
+  // Confirmed Event Invoice Modal state (1-way: Confirmed Event -> Invoice PDF, never writes back)
+  const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
+  const [activeEventForInvoice, setActiveEventForInvoice] = useState(null);
+  const [downloadingEventPdf, setDownloadingEventPdf] = useState(false);
+
+  const buildInvoiceDataFromEvent = (ev) => {
+    if (!ev) return null;
+    const programs = parseEventPrograms(ev);
+    const total = Number(ev.total_amount || 0);
+    const paid = Number(ev.paid_amount || 0);
+    const remaining = Math.max(0, total - paid);
+
+    let invoiceStatus = "UNPAID";
+    if (remaining <= 0 && total > 0) invoiceStatus = "PAID";
+    else if (paid > 0) invoiceStatus = "PARTIALLY PAID";
+
+    const rawCreated = ev.created_at || ev.booking_date || ev.event_date;
+    let invDateObj = new Date();
+    if (rawCreated) {
+      const parsed = new Date(
+        typeof rawCreated === "string" && !rawCreated.includes("T")
+          ? `${rawCreated}T00:00:00`
+          : rawCreated
+      );
+      if (!isNaN(parsed.getTime())) invDateObj = parsed;
+    }
+    const invoiceDate = `${invDateObj.getDate()} ${invDateObj.toLocaleDateString("en-US", { month: "long" })} ${invDateObj.getFullYear()}`;
+
+    const year = invDateObj.getFullYear();
+    const numSeed = String(ev.invoice_no || ev.id || "001").replace(/[^0-9]/g, "");
+    const cliSuffix = (numSeed.slice(-3) || "001").padStart(3, "0");
+
+    const dayCount = Math.max(programs.length, 1);
+    const duration = dayCount === 1 ? "1 Day" : `${dayCount} Days`;
+    const eventDates = programs.map((p) => p.date).filter(Boolean);
+
+    const occasionNames = programs.map((p) => p.name).filter(Boolean);
+    const occasionSummary =
+      ev.event_title && ev.event_title.trim()
+        ? ev.event_title.trim()
+        : occasionNames.join(", ");
+
+    const hasAlbum = String(ev.notes || "").toLowerCase().includes("album: included");
+    const descParts = [];
+    if (occasionSummary) descParts.push(occasionSummary);
+    if (hasAlbum) descParts.push("Luxury Printed Album Included");
+    const description =
+      descParts.length > 0
+        ? `${descParts.join(" — ")} (${duration})`
+        : `Complete event coverage (${duration})`;
+
+    return {
+      clientName: ev.client_name || "Client",
+      clientId: `CLI-${year}-${cliSuffix}`,
+      invoiceNo: ev.invoice_no || `INV-${year}-${cliSuffix.padStart(4, "0")}`,
+      invoiceDate,
+      dueDate: remaining <= 0 && total > 0 ? "Paid in Full" : "Upon Receipt",
+      serviceName: ev.service_type || "Photography Services",
+      description,
+      duration,
+      eventDates,
+      eventDate: eventDates[0] || "",
+      totalAmount: total,
+      paidAmount: paid,
+      status: invoiceStatus,
+      notes: getCleanUserNotes(ev.notes),
+    };
+  };
+
+  const handleOpenEventInvoice = (ev) => {
+    setActiveEventForInvoice(ev);
+    setInvoiceModalOpen(true);
+  };
+
+  const handleDownloadEventInvoicePDF = async () => {
+    if (!activeEventForInvoice) return;
+    const element =
+      document.getElementById("event-invoice-export") ||
+      document.getElementById("event-invoice-preview");
+    if (!element) {
+      showToast("Invoice preview not ready. Please try again.", "error");
+      return;
+    }
+
+    try {
+      setDownloadingEventPdf(true);
+      const canvas = await html2canvas(element, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: "#ffffff",
+        logging: false,
+        windowWidth: 800,
+      });
+
+      const imgData = canvas.toDataURL("image/jpeg", 0.95);
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+      });
+
+      const pdfWidth = pdf.internal.pageSize.getWidth();
+      const pdfHeight = pdf.internal.pageSize.getHeight();
+      const ratio = canvas.width / canvas.height;
+
+      let renderWidth = pdfWidth;
+      let renderHeight = pdfWidth / ratio;
+      if (renderHeight > pdfHeight) {
+        renderHeight = pdfHeight;
+        renderWidth = pdfHeight * ratio;
+      }
+
+      const xOffset = (pdfWidth - renderWidth) / 2;
+      const yOffset = (pdfHeight - renderHeight) / 2;
+
+      pdf.addImage(imgData, "JPEG", xOffset, yOffset, renderWidth, renderHeight);
+      const safeInv = activeEventForInvoice.invoice_no || "Invoice";
+      const safeName = (activeEventForInvoice.client_name || "Client").replace(/\s+/g, "_");
+      const filename = `${safeInv}_${safeName}.pdf`;
+
+      const pdfBlob = pdf.output("blob");
+      const blobUrl = URL.createObjectURL(pdfBlob);
+      const link = document.createElement("a");
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => {
+        document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
+      }, 2500);
+
+      showToast(`Invoice PDF downloaded for ${activeEventForInvoice.client_name}!`);
+    } catch (err) {
+      console.error("Event Invoice PDF error:", err);
+      showToast("Error generating PDF. Please try again.", "error");
+    } finally {
+      setDownloadingEventPdf(false);
+    }
+  };
 
   // Toast notification state
   const [toastMessage, setToastMessage] = useState(null);
@@ -1710,6 +1855,15 @@ export default function AdminEventsBudgetPage() {
                               title="View Complete Event Details"
                             >
                               <span>Details</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEventInvoice(evt)}
+                              className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                              title="Generate & Download Invoice PDF"
+                            >
+                              <span>Invoice</span>
                             </button>
 
                             <button
@@ -3213,8 +3367,8 @@ export default function AdminEventsBudgetPage() {
               </div>
 
               {/* Footer */}
-              <div className="flex items-center justify-between p-4 sm:p-5 pt-3 sm:pt-4 border-t border-white/10 shrink-0 bg-[#141414] gap-2">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between p-4 sm:p-5 pt-3 sm:pt-4 border-t border-white/10 shrink-0 bg-[#141414] gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {remaining > 0 ? (
                     <button
                       type="button"
@@ -3222,7 +3376,7 @@ export default function AdminEventsBudgetPage() {
                         setCompleteDetailsModalOpen(false);
                         handleOpenPaymentModal(ev);
                       }}
-                      className="px-4 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+                      className="px-3.5 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
                     >
                       <CreditCard className="w-3.5 h-3.5" />
                       <span>+ Record Payment</span>
@@ -3240,10 +3394,22 @@ export default function AdminEventsBudgetPage() {
                       setCompleteDetailsModalOpen(false);
                       handleOpenSpendingModal(ev);
                     }}
-                    className="px-3.5 py-2 rounded-xl bg-white/5 border border-amber-500/30 text-amber-300 font-bold text-xs uppercase tracking-wider hover:bg-amber-500/15 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-3 py-2 rounded-xl bg-white/5 border border-amber-500/30 text-amber-300 font-bold text-xs uppercase tracking-wider hover:bg-amber-500/15 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <Users className="w-3.5 h-3.5" />
                     <span>Team Spent</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompleteDetailsModalOpen(false);
+                      handleOpenEventInvoice(ev);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white font-bold text-xs uppercase tracking-wider hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-accent-gold" />
+                    <span>Invoice</span>
                   </button>
                 </div>
 
@@ -3391,6 +3557,120 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 7: CONFIRMED EVENT INVOICE PREVIEW & 1-CLICK PDF DOWNLOAD */}
+      {/* ========================================================================= */}
+      {invoiceModalOpen && activeEventForInvoice && (() => {
+        const invoiceData = buildInvoiceDataFromEvent(activeEventForInvoice);
+        if (!invoiceData) return null;
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setInvoiceModalOpen(false);
+            }}
+          >
+            {/* Dedicated Offscreen 800px Target for Crisp A4 PDF Export on Mobile, iPad & Desktop */}
+            <div
+              style={{
+                position: "fixed",
+                left: "-9999px",
+                top: "0px",
+                width: "800px",
+                minWidth: "800px",
+                maxWidth: "800px",
+                zIndex: -9999,
+                pointerEvents: "none",
+                opacity: 1,
+                visibility: "visible",
+              }}
+              aria-hidden="true"
+            >
+              <InvoiceDocument data={invoiceData} id="event-invoice-export" />
+            </div>
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#121212] border border-white/10 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            >
+              {/* Pinned Header */}
+              <div className="flex items-center justify-between border-b border-white/10 px-4 sm:px-5 py-3.5 shrink-0 bg-[#141414] gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-sm sm:text-base font-bold text-white tracking-tight truncate">
+                      Invoice — {invoiceData.clientName}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-accent-gold">
+                      {invoiceData.invoiceNo}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-text-muted mt-0.5">
+                    Auto-generated from confirmed booking
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleDownloadEventInvoicePDF}
+                    disabled={downloadingEventPdf}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent-gold text-bg-primary font-extrabold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    {downloadingEventPdf ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Downloading...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download PDF</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setInvoiceModalOpen(false)}
+                    className="p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Scrollable Live 1:1 Invoice Preview */}
+              <div
+                className="flex-1 overflow-auto p-3 sm:p-5 bg-[#0a0a0a] touch-pan-x touch-pan-y"
+                style={{ WebkitOverflowScrolling: "touch" }}
+              >
+                <div className="md:hidden text-center text-[10px] text-text-muted font-mono mb-2">
+                  ⇄ Swipe horizontally to view full invoice
+                </div>
+                <div className="min-w-[680px] sm:min-w-0">
+                  <InvoiceDocument data={invoiceData} id="event-invoice-preview" />
+                </div>
+              </div>
+
+              {/* Pinned Footer */}
+              <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-t border-white/10 shrink-0 bg-[#141414]">
+                <span className="text-[11px] text-text-muted font-mono">
+                  Total: {formatPKR(invoiceData.totalAmount)} &bull; Paid: {formatPKR(invoiceData.paidAmount)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInvoiceModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
