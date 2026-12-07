@@ -999,11 +999,25 @@ export default function AdminEventsBudgetPage() {
       });
     });
 
-    // Sort chronologically ascending (earliest upcoming to furthest)
+    // Smart sort: Today & Scheduled (Upcoming) at TOP (soonest first), Completed (Past) BELOW (most recent first)
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayMs = todayStart.getTime();
+
     list.sort((a, b) => {
-      const da = new Date(a.shootDate + (a.shootDate.includes("T") ? "" : "T00:00:00")).getTime() || 0;
-      const db = new Date(b.shootDate + (b.shootDate.includes("T") ? "" : "T00:00:00")).getTime() || 0;
-      return da - db;
+      const da = a.shootDate ? new Date(a.shootDate + (a.shootDate.includes("T") ? "" : "T00:00:00")).getTime() || 0 : 0;
+      const db = b.shootDate ? new Date(b.shootDate + (b.shootDate.includes("T") ? "" : "T00:00:00")).getTime() || 0 : 0;
+
+      const aIsUpcoming = da >= todayMs;
+      const bIsUpcoming = db >= todayMs;
+
+      if (aIsUpcoming && !bIsUpcoming) return -1;
+      if (!aIsUpcoming && bIsUpcoming) return 1;
+
+      if (aIsUpcoming && bIsUpcoming) {
+        return da - db; // Soonest upcoming shoot first (Today -> Tomorrow -> Future)
+      }
+      return db - da; // Completed shoots below, most recently completed first
     });
 
     return list;
@@ -1156,7 +1170,8 @@ export default function AdminEventsBudgetPage() {
   };
 
   const getShootStatus = (dateStr) => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     if (dateStr === todayStr) {
       return {
         label: "Shooting Today",
@@ -1570,7 +1585,7 @@ export default function AdminEventsBudgetPage() {
               </h2>
             </div>
             <span className="text-[11px] text-text-muted font-medium">
-              Sorted Chronologically by Date
+              Upcoming First
             </span>
           </div>
 
