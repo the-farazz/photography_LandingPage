@@ -363,21 +363,7 @@ export default function AdminEventsBudgetPage() {
     const dayCount = Math.max(programs.length, 1);
     const duration = dayCount === 1 ? "1 Day" : `${dayCount} Days`;
     const eventDates = programs.map((p) => p.date).filter(Boolean);
-
-    const occasionNames = programs.map((p) => p.name).filter(Boolean);
-    const occasionSummary =
-      ev.event_title && ev.event_title.trim()
-        ? ev.event_title.trim()
-        : occasionNames.join(", ");
-
     const hasAlbum = String(ev.notes || "").toLowerCase().includes("album: included");
-    const descParts = [];
-    if (occasionSummary) descParts.push(occasionSummary);
-    if (hasAlbum) descParts.push("Luxury Printed Album Included");
-    const description =
-      descParts.length > 0
-        ? `${descParts.join(" — ")} (${duration})`
-        : `Complete event coverage (${duration})`;
 
     return {
       clientName: ev.client_name || "Client",
@@ -386,10 +372,12 @@ export default function AdminEventsBudgetPage() {
       invoiceDate,
       dueDate: remaining <= 0 && total > 0 ? "Paid in Full" : "Upon Receipt",
       serviceName: ev.service_type || "Photography Services",
-      description,
+      description: "",
       duration,
       eventDates,
       eventDate: eventDates[0] || "",
+      programs,
+      hasAlbum,
       totalAmount: total,
       paidAmount: paid,
       status: invoiceStatus,

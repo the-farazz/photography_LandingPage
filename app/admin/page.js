@@ -28,6 +28,8 @@ import {
   ChevronDown,
   CheckCircle2,
   AlertCircle,
+  Trash2,
+  CalendarDays,
 } from "lucide-react";
 import InvoiceDocument from "@/components/admin/InvoiceDocument";
 import { createClient } from "@/lib/supabase/client";
@@ -68,13 +70,36 @@ export default function AdminInvoicePage() {
     return `INV-${year}-${randomNum}`;
   };
 
-  // Multi-select services state (with Album)
-  const [services, setServices] = useState({
-    photography: true,
-    videography: false,
-    drone: false,
-    album: false,
-  });
+  const PROGRAM_PRESETS = [
+    "Mayun",
+    "Mehndi",
+    "Bari",
+    "Nikah",
+    "Barat",
+    "Walima",
+    "Aqiqah",
+    "Engagement",
+    "Qawwali / Sangeet",
+    "Birthday",
+    "Corporate Event",
+  ];
+
+  // Global Luxury Album toggle (Common for the entire invoice package)
+  const [hasGlobalAlbum, setHasGlobalAlbum] = useState(false);
+
+  // Per-event programs list (Occasion, Date, Specific Services: Photo, Video, Drone)
+  const [programs, setPrograms] = useState([
+    {
+      id: "inv_prog_1",
+      name: "Mayun",
+      date: "",
+      services: {
+        photography: true,
+        videography: true,
+        drone: false,
+      },
+    },
+  ]);
 
   // Mobile active tab: 'editor' | 'preview'
   const [mobileTab, setMobileTab] = useState("editor");
@@ -86,16 +111,64 @@ export default function AdminInvoicePage() {
     rawDate: "2026-10-16",
     invoiceDate: "October 16, 2026",
     dueDate: "Upon Receipt",
-    serviceName: "Photography Services",
-    duration: "",
+    serviceName: "Photography & Videography Services",
+    duration: "1 Day",
     eventDates: [],
     eventDate: "",
-    description: "High-resolution fine-art photography & candid coverage",
+    programs: [
+      {
+        id: "inv_prog_1",
+        name: "Mayun",
+        date: "",
+        services: {
+          photography: true,
+          videography: true,
+          drone: false,
+        },
+      },
+    ],
+    hasAlbum: false,
+    description: "",
     totalAmount: 20000,
     paidAmount: 0,
     status: "UNPAID",
     notes: "",
   });
+
+  // Compute combined service title & sync programs into formData
+  const syncProgramsToFormData = (nextPrograms, nextAlbum) => {
+    const allServicesSet = new Set();
+    nextPrograms.forEach((p) => {
+      if (p.services?.photography) allServicesSet.add("Photography");
+      if (p.services?.videography) allServicesSet.add("Videography");
+      if (p.services?.drone) allServicesSet.add("Drone");
+    });
+    if (nextAlbum) allServicesSet.add("Album");
+
+    const titleParts = Array.from(allServicesSet);
+    let title = "Photography Services";
+    if (titleParts.length === 1) {
+      title = `${titleParts[0]} Services`;
+    } else if (titleParts.length === 2) {
+      title = `${titleParts[0]} & ${titleParts[1]} Services`;
+    } else if (titleParts.length > 2) {
+      title = `${titleParts.slice(0, -1).join(", ")} & ${titleParts[titleParts.length - 1]} Services`;
+    }
+
+    const dayCount = Math.max(nextPrograms.length, 1);
+    const durStr = dayCount === 1 ? "1 Day" : `${dayCount} Days`;
+    const datesArr = nextPrograms.map((p) => p.date).filter(Boolean);
+
+    setFormData((prev) => ({
+      ...prev,
+      serviceName: title,
+      duration: durStr,
+      eventDates: datesArr,
+      eventDate: datesArr[0] || "",
+      programs: nextPrograms,
+      hasAlbum: nextAlbum,
+    }));
+  };
 
   // Initialize random client ID and current date safely on client mount
   useEffect(() => {
@@ -109,64 +182,6 @@ export default function AdminInvoicePage() {
     }));
   }, []);
 
-  const computeServiceTitleAndDesc = (serviceState, duration) => {
-    const { photography, videography, drone, album } = serviceState;
-    const durClean = duration && duration.trim() ? duration.trim() : "";
-    const durSuffix = durClean ? ` (${durClean})` : "";
-
-    // Build Title
-    const titleParts = [];
-    if (photography) titleParts.push("Photography");
-    if (videography) titleParts.push("Videography");
-    if (drone) titleParts.push("Drone");
-    if (album) titleParts.push("Album");
-
-    let title = "Photography Services";
-    if (titleParts.length === 1) {
-      title = `${titleParts[0]} Services`;
-    } else if (titleParts.length === 2) {
-      title = `${titleParts[0]} & ${titleParts[1]} Services`;
-    } else if (titleParts.length > 2) {
-      title = `${titleParts.slice(0, -1).join(", ")} & ${titleParts[titleParts.length - 1]} Services`;
-    }
-
-    // Build Description
-    let desc = `Complete event coverage${durSuffix}`;
-    if (photography && !videography && !drone && !album) {
-      desc = `High-resolution fine-art photography & candid coverage${durSuffix}`;
-    } else if (photography && videography && !drone && !album) {
-      desc = `Complete photography & cinematic video production${durSuffix}`;
-    } else if (photography && videography && drone && !album) {
-      desc = `Complete photography, cinematic video production & aerial drone coverage${durSuffix}`;
-    } else if (photography && videography && !drone && album) {
-      desc = `Complete photography, cinematic video production & luxury photo album${durSuffix}`;
-    } else if (photography && videography && drone && album) {
-      desc = `Complete photography, cinematic video production, aerial drone & luxury photo album${durSuffix}`;
-    } else if (photography && !videography && drone && !album) {
-      desc = `High-resolution fine-art photography & aerial drone coverage${durSuffix}`;
-    } else if (photography && !videography && !drone && album) {
-      desc = `High-resolution fine-art photography & luxury printed photo album${durSuffix}`;
-    } else if (photography && !videography && drone && album) {
-      desc = `Fine-art photography, aerial drone coverage & luxury printed photo album${durSuffix}`;
-    } else if (!photography && videography && !drone && !album) {
-      desc = `On-location video production & cinematic coverage${durSuffix}`;
-    } else if (!photography && videography && drone && !album) {
-      desc = `Cinematic video production & aerial drone coverage${durSuffix}`;
-    } else if (!photography && videography && !drone && album) {
-      desc = `Cinematic video production & highlight photo album${durSuffix}`;
-    } else if (!photography && videography && drone && album) {
-      desc = `Cinematic video production, aerial drone coverage & highlight photo album${durSuffix}`;
-    } else if (!photography && !videography && drone && !album) {
-      desc = `Aerial drone footage & venue cinematography${durSuffix}`;
-    } else if (!photography && !videography && drone && album) {
-      desc = `Aerial drone cinematography & custom printed photo album${durSuffix}`;
-    } else if (!photography && !videography && !drone && album) {
-      desc = `Custom designed luxury handmade photo album${durSuffix}`;
-    }
-
-    return { title, desc };
-  };
-
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [downloadingPng, setDownloadingPng] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -177,69 +192,70 @@ export default function AdminInvoicePage() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  // Toggle multi-select service options
-  const handleToggleService = (key) => {
-    const nextServices = { ...services, [key]: !services[key] };
-    
-    // Ensure at least one service remains checked
-    if (!nextServices.photography && !nextServices.videography && !nextServices.drone && !nextServices.album) {
-      return;
-    }
-
-    setServices(nextServices);
-    const computed = computeServiceTitleAndDesc(nextServices, formData.duration);
-    setFormData((prev) => ({
-      ...prev,
-      serviceName: computed.title,
-      description: computed.desc,
-    }));
+  const handleToggleGlobalAlbum = () => {
+    const nextAlbum = !hasGlobalAlbum;
+    setHasGlobalAlbum(nextAlbum);
+    syncProgramsToFormData(programs, nextAlbum);
   };
 
-  const handleDurationChange = (rawVal) => {
-    let formatted = rawVal;
-    const trimmed = (rawVal || "").trim();
-    let numDays = 0;
-
-    const match = trimmed.match(/^(\d+)/);
-    if (match) {
-      numDays = parseInt(match[1], 10);
-      formatted = numDays === 1 ? "1 Day" : `${numDays} Days`;
-    } else if (!trimmed) {
-      formatted = "";
-      numDays = 0;
-    }
-
-    let nextDates = [...(formData.eventDates || [])];
-    if (numDays > nextDates.length) {
-      while (nextDates.length < numDays) {
-        nextDates.push("");
+  const handleAddProgram = () => {
+    const usedNames = programs.map((p) => p.name);
+    const nextPreset =
+      PROGRAM_PRESETS.find((n) => !usedNames.includes(n)) ||
+      `Event ${programs.length + 1}`;
+    const lastDate = programs[programs.length - 1]?.date;
+    let nextDateStr = "";
+    if (lastDate) {
+      const d = new Date(lastDate + (lastDate.includes("T") ? "" : "T00:00:00"));
+      if (!isNaN(d.getTime())) {
+        nextDateStr = new Date(d.getTime() + 86400000).toISOString().split("T")[0];
       }
-    } else if (numDays < nextDates.length) {
-      nextDates = nextDates.slice(0, numDays);
     }
-
-    const computed = computeServiceTitleAndDesc(services, formatted);
-    setFormData((prev) => ({
-      ...prev,
-      duration: formatted,
-      eventDates: nextDates,
-      description: computed.desc,
-    }));
+    const nextPrograms = [
+      ...programs,
+      {
+        id: `inv_prog_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        name: nextPreset,
+        date: nextDateStr,
+        services: {
+          photography: true,
+          videography: true,
+          drone: false,
+        },
+      },
+    ];
+    setPrograms(nextPrograms);
+    syncProgramsToFormData(nextPrograms, hasGlobalAlbum);
   };
 
-  const handleEventDateChange = (index, dateVal) => {
-    const nextDates = [...(formData.eventDates || [])];
-    nextDates[index] = dateVal;
-    setFormData((prev) => ({
-      ...prev,
-      eventDates: nextDates,
-    }));
+  const handleRemoveProgram = (idx) => {
+    if (programs.length <= 1) return;
+    const nextPrograms = programs.filter((_, i) => i !== idx);
+    setPrograms(nextPrograms);
+    syncProgramsToFormData(nextPrograms, hasGlobalAlbum);
   };
 
-  const handleAddDay = () => {
-    const currentNum = (formData.eventDates || []).length || (formData.duration ? parseInt(formData.duration, 10) || 0 : 0);
-    const newNum = currentNum + 1;
-    handleDurationChange(`${newNum} Days`);
+  const handleUpdateProgram = (idx, field, value) => {
+    const nextPrograms = programs.map((p, i) =>
+      i === idx ? { ...p, [field]: value } : p
+    );
+    setPrograms(nextPrograms);
+    syncProgramsToFormData(nextPrograms, hasGlobalAlbum);
+  };
+
+  const handleToggleProgramService = (idx, serviceKey) => {
+    const nextPrograms = programs.map((p, i) => {
+      if (i !== idx) return p;
+      const curr = p.services || { photography: true, videography: false, drone: false };
+      const updatedSvc = { ...curr, [serviceKey]: !curr[serviceKey] };
+      // Ensure at least one service remains checked per event
+      if (!updatedSvc.photography && !updatedSvc.videography && !updatedSvc.drone) {
+        return p;
+      }
+      return { ...p, services: updatedSvc };
+    });
+    setPrograms(nextPrograms);
+    syncProgramsToFormData(nextPrograms, hasGlobalAlbum);
   };
 
   const handleStatusChange = (newStatus) => {
@@ -310,10 +326,17 @@ export default function AdminInvoicePage() {
 
   const handleResetSample = () => {
     const now = new Date();
-    const defaultServices = { photography: true, videography: false, drone: false, album: false };
-    const computed = computeServiceTitleAndDesc(defaultServices, "");
+    const initialPrograms = [
+      {
+        id: "inv_prog_1",
+        name: "Mayun",
+        date: "",
+        services: { photography: true, videography: true, drone: false },
+      },
+    ];
 
-    setServices(defaultServices);
+    setHasGlobalAlbum(false);
+    setPrograms(initialPrograms);
     setFormData({
       clientName: "",
       clientId: generateRandomClientId(),
@@ -321,11 +344,13 @@ export default function AdminInvoicePage() {
       rawDate: now.toISOString().split("T")[0],
       invoiceDate: formatDateToLong(now),
       dueDate: "Upon Receipt",
-      serviceName: computed.title,
-      duration: "",
+      serviceName: "Photography & Videography Services",
+      duration: "1 Day",
       eventDates: [],
       eventDate: "",
-      description: computed.desc,
+      programs: initialPrograms,
+      hasAlbum: false,
+      description: "",
       totalAmount: 20000,
       paidAmount: 0,
       status: "UNPAID",
@@ -706,230 +731,270 @@ FS Visuals Karachi | +92 327 3129464`;
             </div>
           </div>
 
-          {/* 3. Service & Scope Multi-Select */}
+          {/* 3. Event Programs & Per-Event Services (Exact Match with Book Event) */}
           <div className="space-y-4 pt-4 border-t border-white/5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold tracking-[0.2em] text-accent-gold uppercase block">
-                3. Service &amp; Scope
+              <span className="text-[11px] font-bold tracking-[0.2em] text-accent-gold uppercase flex items-center gap-1.5">
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>3. Event Programs ({programs.length})</span>
               </span>
-              <span className="text-[10px] text-text-muted">
-                Select 1 or multiple
-              </span>
-            </div>
-
-            {/* Multi-Select Service Chips (Photography, Videography, Drone, Album) */}
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => handleToggleService("photography")}
-                className={`flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold border transition-all text-center leading-tight rounded-xl cursor-pointer ${
-                  services.photography
-                    ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                    : "bg-[#161616] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                }`}
-              >
-                <Camera className="w-4 h-4 shrink-0" />
-                <span className="truncate">Photography</span>
-              </button>
 
               <button
                 type="button"
-                onClick={() => handleToggleService("videography")}
-                className={`flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold border transition-all text-center leading-tight rounded-xl cursor-pointer ${
-                  services.videography
-                    ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                    : "bg-[#161616] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                }`}
+                onClick={handleAddProgram}
+                className="px-3 py-1.5 rounded-xl bg-accent-gold/15 border border-accent-gold/40 hover:bg-accent-gold/25 text-accent-gold text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
-                <Film className="w-4 h-4 shrink-0" />
-                <span className="truncate">Videography</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleToggleService("drone")}
-                className={`flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold border transition-all text-center leading-tight rounded-xl cursor-pointer ${
-                  services.drone
-                    ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                    : "bg-[#161616] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                }`}
-              >
-                <Compass className="w-4 h-4 shrink-0" />
-                <span className="truncate">Drone</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleToggleService("album")}
-                className={`flex items-center justify-center gap-2 py-3 px-4 text-xs font-bold border transition-all text-center leading-tight rounded-xl cursor-pointer ${
-                  services.album
-                    ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                    : "bg-[#161616] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                }`}
-              >
-                <BookOpen className="w-4 h-4 shrink-0" />
-                <span className="truncate">Album</span>
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Event</span>
               </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-text-muted mb-1.5">
-                Service Title
-              </label>
-              <input
-                type="text"
-                value={formData.serviceName}
-                onChange={(e) =>
-                  setFormData({ ...formData, serviceName: e.target.value })
-                }
-                placeholder="e.g. Photography Services"
-                className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all"
-              />
-            </div>
-
-            {/* Total Days & Dynamic Event Date Pickers */}
-            <div className="space-y-3">
-              {/* Total Days Selection */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-medium text-text-muted">
-                    Total Event Days
-                  </label>
-                  {formData.duration && (
-                    <button
-                      type="button"
-                      onClick={() => handleDurationChange("")}
-                      className="text-[10px] text-text-muted hover:text-rose-400 cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  )}
+            {/* Global Package Inclusion: Printed Heirloom Album */}
+            <div className="p-3 bg-[#161616] border border-white/10 rounded-xl flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border transition-all ${
+                    hasGlobalAlbum
+                      ? "bg-accent-gold text-bg-primary border-accent-gold"
+                      : "bg-[#121212] text-text-muted border-white/10"
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4" />
                 </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={formData.duration}
-                    onChange={(e) => handleDurationChange(e.target.value)}
-                    placeholder="e.g. 1 Day, 2 Days, 4 Days"
-                    className="flex-1 bg-[#161616] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-text-primary placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddDay}
-                    className="px-3.5 py-2.5 rounded-xl bg-accent-gold/10 border border-accent-gold/30 hover:bg-accent-gold/20 text-accent-gold text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
-                    title="Add another event day"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Day</span>
-                  </button>
-                </div>
-
-                {/* Quick Presets: 1 Day, 2 Days, 3 Days, 4 Days */}
-                <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                  {["1 Day", "2 Days", "3 Days", "4 Days"].map((dur) => (
-                    <button
-                      key={dur}
-                      type="button"
-                      onClick={() => handleDurationChange(dur)}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all cursor-pointer border ${
-                        formData.duration === dur
-                          ? "bg-accent-gold/20 border-accent-gold text-accent-gold font-bold"
-                          : "bg-white/5 border-white/10 text-text-muted hover:text-white hover:border-white/20"
-                      }`}
-                    >
-                      {dur}
-                    </button>
-                  ))}
+                <div className="min-w-0">
+                  <span className="text-xs font-bold text-white block truncate">
+                    Luxury Printed Album
+                  </span>
+                  <span className="text-[10.5px] text-text-muted block truncate">
+                    Common album for whole package
+                  </span>
                 </div>
               </div>
 
-              {/* Dynamic Event Shoot Date Pickers */}
-              {Array.isArray(formData.eventDates) && formData.eventDates.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-white/5 bg-[#141414] border border-white/10 rounded-2xl p-3.5 shadow-inner">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-accent-gold" />
-                      <span>Pick Event Dates ({formData.eventDates.length} {formData.eventDates.length === 1 ? "Day" : "Days"})</span>
-                    </span>
-                    <span className="text-[10px] text-accent-gold font-semibold">
-                      Shows on Invoice
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {formData.eventDates.map((dVal, idx) => (
-                      <div
-                        key={idx}
-                        onClick={(e) => {
-                          const input = e.currentTarget.querySelector('input[type="date"]');
-                          if (input) {
-                            input.focus();
-                            try {
-                              if (typeof input.showPicker === "function") {
-                                input.showPicker();
-                              }
-                            } catch {}
-                          }
-                        }}
-                        className="bg-[#181818] border border-white/10 rounded-xl p-2.5 space-y-1.5 hover:border-accent-gold/40 transition-all cursor-pointer group"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-accent-gold/80" />
-                            <span>Day {idx + 1} Event Date:</span>
-                          </span>
-                          {dVal ? (
-                            <span className="text-[10px] font-semibold text-emerald-300 bg-emerald-950/50 border border-emerald-500/30 px-1.5 py-0.5 rounded">
-                              {formatDateDisplay(dVal)}
-                            </span>
-                          ) : (
-                            <span className="text-[9.5px] text-text-muted/60 italic">
-                              Click to pick date
-                            </span>
-                          )}
-                        </div>
-                        <input
-                          type="date"
-                          value={dVal || ""}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            try {
-                              if (typeof e.target.showPicker === "function") {
-                                e.target.showPicker();
-                              }
-                            } catch {}
-                          }}
-                          onFocus={(e) => {
-                            try {
-                              if (typeof e.target.showPicker === "function") {
-                                e.target.showPicker();
-                              }
-                            } catch {}
-                          }}
-                          onChange={(e) => handleEventDateChange(idx, e.target.value)}
-                          className="w-full bg-[#121212] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert [&::-webkit-calendar-picker-indicator]:opacity-80 hover:[&::-webkit-calendar-picker-indicator]:opacity-100"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={handleToggleGlobalAlbum}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                  hasGlobalAlbum
+                    ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md"
+                    : "bg-[#121212] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                }`}
+              >
+                {hasGlobalAlbum ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                    <span>Included</span>
+                  </>
+                ) : (
+                  <span>+ Add Album</span>
+                )}
+              </button>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-text-muted mb-1.5">
-                Description / Subtext
-              </label>
-              <input
-                type="text"
-                value={formData.description}
-                onChange={(e) =>
-                  setFormData({ ...formData, description: e.target.value })
-                }
-                placeholder="High-resolution fine-art photography & candid coverage"
-                className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all"
-              />
+            {/* Per-Program Cards (Occasion, Date, Photo/Video/Drone) */}
+            <div className="space-y-3">
+              {programs.map((prog, idx) => (
+                <div
+                  key={prog.id || idx}
+                  className="p-3.5 bg-[#161616] border border-white/10 rounded-2xl space-y-3 shadow-md hover:border-white/20 transition-all"
+                >
+                  {/* Card Top Header */}
+                  <div className="flex items-center justify-between border-b border-white/5 pb-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-accent-gold/20 text-accent-gold font-bold text-[10px] flex items-center justify-center font-mono">
+                        {idx + 1}
+                      </span>
+                      <span className="text-xs font-bold text-white uppercase tracking-wider">
+                        Day {idx + 1}:{" "}
+                        <strong className="text-accent-gold font-bold">
+                          {prog.name || "Event"}
+                        </strong>
+                      </span>
+                    </div>
+
+                    {programs.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveProgram(idx)}
+                        className="p-1 rounded-lg text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
+                        title="Remove this event"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Occasion & Date Row */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                        Event / Occasion
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={
+                            PROGRAM_PRESETS.includes(prog.name)
+                              ? prog.name
+                              : prog.name
+                              ? "Custom"
+                              : "Mayun"
+                          }
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            handleUpdateProgram(idx, "name", val === "Custom" ? "" : val);
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all font-medium cursor-pointer appearance-none pr-8"
+                        >
+                          {PROGRAM_PRESETS.map((preset) => (
+                            <option key={preset} value={preset} className="bg-[#181818] text-white">
+                              {preset}
+                            </option>
+                          ))}
+                          <option value="Custom" className="bg-[#181818] text-accent-gold font-bold">
+                            Custom / Other...
+                          </option>
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
+                          Event Date
+                        </label>
+                        {prog.date && (
+                          <span className="text-[10px] font-semibold text-emerald-300">
+                            {formatDateDisplay(prog.date)}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="date"
+                        value={prog.date || ""}
+                        onClick={(e) => {
+                          try {
+                            if (typeof e.target.showPicker === "function") e.target.showPicker();
+                          } catch {}
+                        }}
+                        onFocus={(e) => {
+                          try {
+                            if (typeof e.target.showPicker === "function") e.target.showPicker();
+                          } catch {}
+                        }}
+                        onChange={(e) => handleUpdateProgram(idx, "date", e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Custom occasion text input when Custom is selected */}
+                  {(!PROGRAM_PRESETS.includes(prog.name) || prog.name === "") && (
+                    <input
+                      type="text"
+                      value={prog.name}
+                      onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
+                      placeholder="Type custom event name (e.g. Bridal Shower, Reception)"
+                      className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-accent-gold/40 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold focus:outline-none transition-all font-medium"
+                      autoFocus
+                    />
+                  )}
+
+                  {/* Per-Event Services: Photo, Video, Drone */}
+                  <div className="pt-1.5 border-t border-white/5 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold">
+                        Services for {prog.name || `Day ${idx + 1}`}:
+                      </span>
+                      <span className="text-[10px] text-text-muted">Shows on Invoice</span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleProgramService(idx, "photography")}
+                        className={`flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                          prog.services?.photography
+                            ? "bg-accent-gold text-bg-primary border-accent-gold shadow-sm"
+                            : "bg-[#121212] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                        }`}
+                      >
+                        <Camera className="w-3.5 h-3.5 shrink-0" />
+                        <span>Photo</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleProgramService(idx, "videography")}
+                        className={`flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                          prog.services?.videography
+                            ? "bg-accent-gold text-bg-primary border-accent-gold shadow-sm"
+                            : "bg-[#121212] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                        }`}
+                      >
+                        <Film className="w-3.5 h-3.5 shrink-0" />
+                        <span>Video</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleProgramService(idx, "drone")}
+                        className={`flex items-center justify-center gap-1.5 py-2 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                          prog.services?.drone
+                            ? "bg-accent-gold text-bg-primary border-accent-gold shadow-sm"
+                            : "bg-[#121212] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                        }`}
+                      >
+                        <Compass className="w-3.5 h-3.5 shrink-0" />
+                        <span>Drone</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+
+              {/* Bottom Add Event Button */}
+              <button
+                type="button"
+                onClick={handleAddProgram}
+                className="w-full py-2.5 rounded-xl border border-dashed border-accent-gold/40 hover:border-accent-gold bg-accent-gold/5 hover:bg-accent-gold/15 text-accent-gold text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Another Event / Day</span>
+              </button>
+            </div>
+
+            {/* Editable Package Title & Optional Subtext */}
+            <div className="grid grid-cols-1 gap-3 pt-2 border-t border-white/5">
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1.5">
+                  Package Title (Auto-filled)
+                </label>
+                <input
+                  type="text"
+                  value={formData.serviceName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, serviceName: e.target.value })
+                  }
+                  placeholder="e.g. Photography, Videography & Drone Services"
+                  className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-text-muted mb-1.5">
+                  Description / Subtext <span className="text-text-muted/60">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.description}
+                  onChange={(e) =>
+                    setFormData({ ...formData, description: e.target.value })
+                  }
+                  placeholder="Optional short note under package title"
+                  className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all"
+                />
+              </div>
             </div>
           </div>
 
