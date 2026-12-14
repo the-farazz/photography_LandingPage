@@ -634,7 +634,7 @@ FS Visuals Karachi | +92 327 3129464`;
                 onChange={(e) =>
                   setFormData({ ...formData, clientName: e.target.value })
                 }
-                placeholder="Enter client name (e.g. Farhan & Ayesha)"
+                placeholder="Enter client name"
                 className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:ring-1 focus:ring-accent-gold/20 focus:outline-none transition-all"
               />
             </div>
@@ -894,7 +894,7 @@ FS Visuals Karachi | +92 327 3129464`;
                       type="text"
                       value={prog.name}
                       onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
-                      placeholder="Type custom event name (e.g. Bridal Shower, Reception)"
+                      placeholder="Enter event name"
                       className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-accent-gold/40 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold focus:outline-none transition-all font-medium"
                       autoFocus
                     />
@@ -976,7 +976,7 @@ FS Visuals Karachi | +92 327 3129464`;
                   onChange={(e) =>
                     setFormData({ ...formData, serviceName: e.target.value })
                   }
-                  placeholder="e.g. Photography, Videography & Drone Services"
+                  placeholder="Enter package title"
                   className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all"
                 />
               </div>
@@ -991,7 +991,7 @@ FS Visuals Karachi | +92 327 3129464`;
                   onChange={(e) =>
                     setFormData({ ...formData, description: e.target.value })
                   }
-                  placeholder="Optional short note under package title"
+                  placeholder="Optional note"
                   className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none transition-all"
                 />
               </div>
@@ -1130,7 +1130,7 @@ FS Visuals Karachi | +92 327 3129464`;
               onChange={(e) =>
                 setFormData({ ...formData, notes: e.target.value })
               }
-              placeholder="e.g. 1 Drone pilot included for the reception night."
+              placeholder="Optional note"
               className="w-full bg-[#161616] border border-white/10 px-3.5 py-2 text-xs text-text-primary focus:border-accent-gold focus:outline-none"
             />
           </div>

@@ -1463,7 +1463,7 @@ export default function AdminEventsBudgetPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by client name, invoice #, or event..."
+            placeholder="Search events..."
             className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#161616] border border-white/10 text-xs text-text-primary placeholder:text-text-muted/60 focus:border-accent-gold/50 focus:outline-none transition-all"
           />
           {searchQuery && (
@@ -2073,7 +2073,7 @@ export default function AdminEventsBudgetPage() {
                     type="text"
                     value={paymentNotes}
                     onChange={(e) => setPaymentNotes(e.target.value)}
-                    placeholder="e.g. 2nd Installment received via Online Transfer"
+                    placeholder="Optional note"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 text-xs text-white placeholder:text-text-muted/50 focus:border-accent-gold/50 focus:outline-none transition-all"
                   />
                 </div>
@@ -2120,7 +2120,7 @@ export default function AdminEventsBudgetPage() {
                       type="number"
                       min="0"
                       step="500"
-                      placeholder="e.g. 15000"
+                      placeholder="0"
                       value={spendingAmount}
                       onChange={(e) => setSpendingAmount(e.target.value)}
                       className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-sm text-white font-mono placeholder:text-white/20 transition-all"
@@ -2184,7 +2184,7 @@ export default function AdminEventsBudgetPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 2: BOOK EVENT (2-Column Responsive, Multi-Occasion, Multi-Services & Dynamic Days) */}
+      {/* MODAL 2: BOOK EVENT (Clean, Flat, Multi-Program Booking Form) */}
       {/* ========================================================================= */}
       {newEventModalOpen && (
         <div
@@ -2200,23 +2200,13 @@ export default function AdminEventsBudgetPage() {
             onSubmit={handleCreateNewEvent}
             onClick={(e) => e.stopPropagation()}
             onWheel={(e) => e.stopPropagation()}
-            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-4xl shadow-2xl flex flex-col h-[90vh] sm:h-[86vh] max-h-[90vh] sm:max-h-[86vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-3xl shadow-2xl flex flex-col max-h-[90vh] sm:max-h-[86vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
-            {/* Pinned Header */}
-            <div className="flex items-center justify-between border-b border-white/10 px-4 sm:px-6 py-3.5 shrink-0 bg-[#161616]">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-accent-gold/10 border border-accent-gold/30 flex items-center justify-center text-accent-gold shrink-0">
-                  <CalendarCheck className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                    Book Event
-                  </h3>
-                  <p className="text-[11px] text-text-muted">
-                    Enter client booking, multi-day schedule &amp; payment details.
-                  </p>
-                </div>
-              </div>
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 px-5 sm:px-6 py-4 shrink-0">
+              <h3 className="text-base font-bold text-white tracking-tight">
+                Book Event
+              </h3>
               <button
                 type="button"
                 onClick={() => setNewEventModalOpen(false)}
@@ -2228,25 +2218,24 @@ export default function AdminEventsBudgetPage() {
 
             {/* Scrollable Form Body */}
             <div
-              className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0 space-y-4 overscroll-contain touch-pan-y [&::-webkit-scrollbar]:w-2.5 [&::-webkit-scrollbar-thumb]:bg-accent-gold/40 hover:[&::-webkit-scrollbar-thumb]:bg-accent-gold [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-white/5"
+              className="px-5 sm:px-6 py-5 overflow-y-auto flex-1 min-h-0 space-y-6 overscroll-contain touch-pan-y [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:bg-accent-gold/40 hover:[&::-webkit-scrollbar-thumb]:bg-accent-gold [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent"
               style={{
                 scrollbarWidth: "thin",
-                scrollbarColor: "rgba(212, 175, 55, 0.4) rgba(255, 255, 255, 0.05)",
+                scrollbarColor: "rgba(212, 175, 55, 0.4) transparent",
               }}
               onWheel={(e) => {
                 e.stopPropagation();
               }}
             >
-              {/* 1. Client Information (Only 2 Fields - Name & Phone) */}
-              <div className="p-4 bg-[#181818] border border-white/10 rounded-xl space-y-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5" />
-                  <span>Client Information</span>
+              {/* 1. Client Information */}
+              <div className="space-y-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold block">
+                  Client Details
                 </span>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
                       Client Name <span className="text-rose-400">*</span>
                     </label>
                     <input
@@ -2254,205 +2243,184 @@ export default function AdminEventsBudgetPage() {
                       required
                       value={newEventData.client_name}
                       onChange={(e) => setNewEventData({ ...newEventData, client_name: e.target.value })}
-                      placeholder="e.g. Farhan &amp; Ayesha Wedding"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
+                      placeholder="Enter client name"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/60 focus:outline-none transition-all font-medium"
                     />
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
                       Phone Number <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
                     </label>
                     <input
                       type="text"
                       value={newEventData.client_phone}
                       onChange={(e) => setNewEventData({ ...newEventData, client_phone: e.target.value })}
-                      placeholder="0300-1234567"
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-mono"
+                      placeholder="Enter phone number"
+                      className="w-full px-3.5 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/60 focus:outline-none transition-all font-mono"
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* 2. Global Package Inclusion: Luxury Printed Album (Common for Entire Event) */}
-              <div className="p-3.5 bg-[#181818] border border-white/10 rounded-xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border transition-all ${
-                    hasGlobalAlbum ? "bg-accent-gold text-bg-primary border-accent-gold" : "bg-[#141414] text-text-muted border-white/10"
-                  }`}>
-                    <BookOpen className="w-4 h-4" />
+                {/* Printed Album Inline Toggle (No nested box) */}
+                <div className="flex items-center justify-between pt-1">
+                  <div className="flex items-center gap-2 text-xs text-text-muted">
+                    <BookOpen className="w-3.5 h-3.5 text-accent-gold shrink-0" />
+                    <span className="font-medium text-white">Printed Heirloom Album</span>
                   </div>
-                  <div>
-                    <span className="text-xs font-bold text-white block">
-                      Printed Heirloom Album
-                    </span>
-                    <span className="text-[11px] text-text-muted block">
-                      Common printed album for the overall booking package
-                    </span>
-                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setHasGlobalAlbum(!hasGlobalAlbum)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                      hasGlobalAlbum
+                        ? "bg-accent-gold text-bg-primary border-accent-gold"
+                        : "bg-transparent border-white/15 text-text-muted hover:border-white/30 hover:text-white"
+                    }`}
+                  >
+                    {hasGlobalAlbum ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <span>Included</span>
+                      </>
+                    ) : (
+                      <span>+ Add Album</span>
+                    )}
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setHasGlobalAlbum(!hasGlobalAlbum)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                    hasGlobalAlbum
-                      ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                      : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
-                  }`}
-                >
-                  {hasGlobalAlbum ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                      <span>Album Included</span>
-                    </>
-                  ) : (
-                    <span>+ Add Album</span>
-                  )}
-                </button>
               </div>
 
-              {/* 3. Event Programs / Days List (Per-Program Specific Scope & Venue) */}
-              <div className="space-y-3">
+              {/* 2. Event Programs */}
+              <div className="pt-5 border-t border-white/10 space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                    <CalendarDays className="w-3.5 h-3.5" />
-                    <span>Event Programs ({programs.length})</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold">
+                    Event Programs ({programs.length})
                   </span>
 
                   <button
                     type="button"
                     onClick={handleAddProgram}
-                    className="px-3 py-1.5 rounded-xl bg-accent-gold/15 border border-accent-gold/40 hover:bg-accent-gold/25 text-accent-gold text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="text-xs font-semibold text-accent-gold hover:text-accent-warm transition-all flex items-center gap-1 cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Program</span>
                   </button>
                 </div>
 
-                {programs.map((prog, idx) => (
-                  <div
-                    key={prog.id || idx}
-                    className="p-4 bg-[#181818] border border-white/10 rounded-2xl space-y-3.5 shadow-md relative group hover:border-white/20 transition-all"
-                  >
-                    {/* Card Top Header */}
-                    <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-accent-gold/20 text-accent-gold font-bold text-[10px] flex items-center justify-center font-mono">
-                          {idx + 1}
+                <div className="space-y-5">
+                  {programs.map((prog, idx) => (
+                    <div
+                      key={prog.id || idx}
+                      className={`space-y-3 ${idx > 0 ? "pt-4 border-t border-white/10" : ""}`}
+                    >
+                      {/* Program label row (only when multiple programs or showing index cleanly) */}
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-white">
+                          Program {idx + 1}
+                          {prog.name ? (
+                            <span className="text-accent-gold font-medium"> · {prog.name}</span>
+                          ) : null}
                         </span>
-                        <span className="text-xs font-bold text-white uppercase tracking-wider">
-                          Program {idx + 1}: <strong className="text-accent-gold font-bold">{prog.name || "Event"}</strong>
-                        </span>
+
+                        {programs.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveProgram(idx)}
+                            className="p-1 rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
+                            title="Remove this program"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
 
-                      {programs.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveProgram(idx)}
-                          className="p-1 rounded-lg text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer"
-                          title="Remove this program"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
+                      {/* Occasion, Shoot Date & Venue in one clean row */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                          <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
+                            Occasion
+                          </label>
+                          <div className="relative">
+                            <select
+                              value={PROGRAM_PRESETS.includes(prog.name) ? prog.name : (prog.name ? "Custom" : "Mayun")}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val === "Custom") {
+                                  handleUpdateProgram(idx, "name", "");
+                                } else {
+                                  handleUpdateProgram(idx, "name", val);
+                                }
+                              }}
+                              className="w-full px-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs text-white focus:border-accent-gold/60 focus:outline-none transition-all font-medium cursor-pointer appearance-none pr-8"
+                            >
+                              {PROGRAM_PRESETS.map((preset) => (
+                                <option key={preset} value={preset} className="bg-[#181818] text-white">
+                                  {preset}
+                                </option>
+                              ))}
+                              <option value="Custom" className="bg-[#181818] text-accent-gold font-bold">
+                                Custom / Other...
+                              </option>
+                            </select>
+                            <ChevronDown className="w-4 h-4 text-text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
+                        </div>
 
-                    {/* Program Occasion / Function Dropdown Field (Matches all other form fields) */}
-                    <div>
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                        Event Occasion / Function
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={PROGRAM_PRESETS.includes(prog.name) ? prog.name : (prog.name ? "Custom" : "Mayun")}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            if (val === "Custom") {
-                              handleUpdateProgram(idx, "name", "");
-                            } else {
-                              handleUpdateProgram(idx, "name", val);
-                            }
-                          }}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all font-medium cursor-pointer appearance-none pr-9"
-                        >
-                          {PROGRAM_PRESETS.map((preset) => (
-                            <option key={preset} value={preset} className="bg-[#181818] text-white">
-                              {preset}
-                            </option>
-                          ))}
-                          <option value="Custom" className="bg-[#181818] text-accent-gold font-bold">
-                            Custom / Other Occasion...
-                          </option>
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      </div>
-
-                      {/* If custom is chosen or typed name not in presets, show clean custom input */}
-                      {(!PROGRAM_PRESETS.includes(prog.name) || prog.name === "") && (
-                        <div className="mt-2">
+                        <div>
+                          <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
+                            Shoot Date
+                          </label>
                           <input
-                            type="text"
-                            value={prog.name}
-                            onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
-                            placeholder="Type custom program name (e.g. Nikkah, Bridal Shower, Reception)"
-                            className="w-full px-3.5 py-2 rounded-xl bg-[#141414] border border-accent-gold/40 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold focus:outline-none transition-all font-medium"
-                            autoFocus
+                            type="date"
+                            value={prog.date || ""}
+                            onClick={(e) => {
+                              try {
+                                if (typeof e.target.showPicker === "function") e.target.showPicker();
+                              } catch {}
+                            }}
+                            onChange={(e) => handleUpdateProgram(idx, "date", e.target.value)}
+                            className="w-full px-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs text-white focus:border-accent-gold/60 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
                           />
                         </div>
-                      )}
-                    </div>
 
-                    {/* Shoot Date & Venue (Row) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                          Shoot Date
-                        </label>
-                        <input
-                          type="date"
-                          value={prog.date || ""}
-                          onClick={(e) => {
-                            try {
-                              if (typeof e.target.showPicker === "function") e.target.showPicker();
-                            } catch {}
-                          }}
-                          onChange={(e) => handleUpdateProgram(idx, "date", e.target.value)}
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
-                        />
+                        <div>
+                          <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
+                            Venue / Location
+                          </label>
+                          <input
+                            type="text"
+                            value={prog.venue || ""}
+                            onChange={(e) => handleUpdateProgram(idx, "venue", e.target.value)}
+                            placeholder="Enter venue"
+                            className="w-full px-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/60 focus:outline-none transition-all"
+                          />
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                          Venue / Location
-                        </label>
+                      {/* Custom occasion input */}
+                      {(!PROGRAM_PRESETS.includes(prog.name) || prog.name === "") && (
                         <input
                           type="text"
-                          value={prog.venue || ""}
-                          onChange={(e) => handleUpdateProgram(idx, "venue", e.target.value)}
-                          placeholder="e.g. Marina Banquet / Home"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-[#141414] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                          value={prog.name}
+                          onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
+                          placeholder="Enter program name"
+                          className="w-full px-3.5 py-2 rounded-lg bg-[#1c1c1c] border border-accent-gold/40 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold focus:outline-none transition-all font-medium"
+                          autoFocus
                         />
-                      </div>
-                    </div>
+                      )}
 
-                    {/* Services for THIS Specific Program (Photo, Video, Drone) */}
-                    <div className="pt-2 border-t border-white/5 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="text-[10px] font-bold uppercase tracking-wider text-accent-gold block">
-                          Services for {prog.name || `Day ${idx + 1}`}:
-                        </label>
-                        <span className="text-[10px] text-text-muted">Select 1 or more</span>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2">
+                      {/* Services inline toggles */}
+                      <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted mr-1">
+                          Services:
+                        </span>
                         <button
                           type="button"
                           onClick={() => handleToggleProgramService(idx, "photography")}
-                          className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                          className={`flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold border transition-all rounded-lg cursor-pointer ${
                             prog.services?.photography
-                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                              ? "bg-accent-gold text-bg-primary border-accent-gold"
+                              : "bg-transparent border-white/10 text-text-muted hover:border-white/25 hover:text-white"
                           }`}
                         >
                           <Camera className="w-3.5 h-3.5 shrink-0" />
@@ -2462,10 +2430,10 @@ export default function AdminEventsBudgetPage() {
                         <button
                           type="button"
                           onClick={() => handleToggleProgramService(idx, "videography")}
-                          className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                          className={`flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold border transition-all rounded-lg cursor-pointer ${
                             prog.services?.videography
-                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                              ? "bg-accent-gold text-bg-primary border-accent-gold"
+                              : "bg-transparent border-white/10 text-text-muted hover:border-white/25 hover:text-white"
                           }`}
                         >
                           <Film className="w-3.5 h-3.5 shrink-0" />
@@ -2475,10 +2443,10 @@ export default function AdminEventsBudgetPage() {
                         <button
                           type="button"
                           onClick={() => handleToggleProgramService(idx, "drone")}
-                          className={`flex items-center justify-center gap-1.5 py-2.5 px-2 text-xs font-bold border transition-all rounded-xl cursor-pointer ${
+                          className={`flex items-center gap-1.5 py-1.5 px-3 text-xs font-semibold border transition-all rounded-lg cursor-pointer ${
                             prog.services?.drone
-                              ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                              : "bg-[#141414] border-white/10 text-text-muted hover:border-white/30 hover:text-white"
+                              ? "bg-accent-gold text-bg-primary border-accent-gold"
+                              : "bg-transparent border-white/10 text-text-muted hover:border-white/25 hover:text-white"
                           }`}
                         >
                           <Compass className="w-3.5 h-3.5 shrink-0" />
@@ -2486,31 +2454,20 @@ export default function AdminEventsBudgetPage() {
                         </button>
                       </div>
                     </div>
-                  </div>
-                ))}
-
-                {/* Add Program Button (Bottom of list: No need to scroll up!) */}
-                <button
-                  type="button"
-                  onClick={handleAddProgram}
-                  className="w-full py-2.5 rounded-xl border border-dashed border-accent-gold/40 hover:border-accent-gold bg-accent-gold/5 hover:bg-accent-gold/15 text-accent-gold text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Add Program</span>
-                </button>
+                  ))}
+                </div>
               </div>
 
-              {/* 4. Overall Pricing & Payment */}
-              <div className="p-4 bg-[#181818] border border-white/10 rounded-xl space-y-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-accent-gold flex items-center gap-1.5">
-                  <DollarSign className="w-3.5 h-3.5" />
-                  <span>Overall Pricing &amp; Payment</span>
+              {/* 3. Pricing & Payment */}
+              <div className="pt-5 border-t border-white/10 space-y-4">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-accent-gold block">
+                  Pricing &amp; Payment
                 </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                      Total Deal Amount <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
+                      Total Amount <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
@@ -2519,15 +2476,15 @@ export default function AdminEventsBudgetPage() {
                         min="0"
                         value={newEventData.total_amount}
                         onChange={(e) => setNewEventData({ ...newEventData, total_amount: e.target.value })}
-                        placeholder="150000"
-                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                        placeholder="0"
+                        className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/60 focus:outline-none transition-all"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
-                      Advance Received <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
+                      Advance Paid <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
                     </label>
                     <div className="relative">
                       <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
@@ -2537,13 +2494,13 @@ export default function AdminEventsBudgetPage() {
                         value={newEventData.paid_amount}
                         onChange={(e) => setNewEventData({ ...newEventData, paid_amount: e.target.value })}
                         placeholder="0"
-                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                        className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/60 focus:outline-none transition-all"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                    <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
                       Team Spending <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
                     </label>
                     <div className="relative">
@@ -2554,77 +2511,72 @@ export default function AdminEventsBudgetPage() {
                         value={newEventData.total_spending}
                         onChange={(e) => setNewEventData({ ...newEventData, total_spending: e.target.value })}
                         placeholder="0"
-                        className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#141414] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all"
+                        className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/60 focus:outline-none transition-all"
                       />
                     </div>
                   </div>
                 </div>
 
-                {/* Balance Box with Presets */}
-                <div className="p-3 bg-[#141414] border border-accent-gold/30 rounded-xl space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <span className="text-[9.5px] uppercase font-bold tracking-widest text-text-muted block">
-                        Remaining Balance Due
-                      </span>
-                      <span className="text-base font-bold text-accent-gold font-mono">
+                {/* Inline Balance Summary & Quick Presets (No nested box) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-4 text-xs">
+                    <span className="text-text-muted">
+                      Due:{" "}
+                      <strong className="text-accent-gold font-mono">
                         Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-[9.5px] uppercase font-bold tracking-widest text-emerald-400 block">
-                        Est. Net Revenue
-                      </span>
-                      <span className="text-base font-bold text-emerald-400 font-mono">
+                      </strong>
+                    </span>
+                    <span className="text-text-muted">
+                      Net:{" "}
+                      <strong className="text-emerald-400 font-mono">
                         Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.total_spending || 0)).toLocaleString()}
-                      </span>
-                    </div>
+                      </strong>
+                    </span>
                   </div>
 
-                  {/* 3 Quick Preset Buttons */}
-                  <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-white/5">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleQuickPaymentPreset("unpaid")}
-                      className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
+                      className="text-[11px] font-semibold py-1 px-2.5 rounded-md border border-white/10 text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
                     >
-                      All Unpaid
+                      Unpaid
                     </button>
                     <button
                       type="button"
                       onClick={() => handleQuickPaymentPreset("half")}
-                      className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
+                      className="text-[11px] font-semibold py-1 px-2.5 rounded-md border border-white/10 text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
                     >
                       50% Adv
                     </button>
                     <button
                       type="button"
                       onClick={() => handleQuickPaymentPreset("full")}
-                      className="text-center text-[10px] font-bold py-1.5 px-1 rounded-lg border border-white/10 bg-[#181818] text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
+                      className="text-[11px] font-semibold py-1 px-2.5 rounded-md border border-white/10 text-text-muted hover:border-white/25 hover:text-white transition-all cursor-pointer"
                     >
-                      Paid in Full
+                      Full Paid
                     </button>
                   </div>
                 </div>
 
-                {/* Payment Method: Sirf Cash ya Online */}
-                <div className="pt-1 space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block">
+                {/* Payment Method Inline */}
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                     Payment Method
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  </span>
+                  <div className="flex items-center gap-2">
                     {[
-                      { key: "Cash", label: "💵 Cash" },
-                      { key: "Online", label: "💳 Online Transfer" },
+                      { key: "Cash", label: "Cash" },
+                      { key: "Online", label: "Online" },
                     ].map((m) => (
                       <button
                         key={m.key}
                         type="button"
                         onClick={() => setNewEventData({ ...newEventData, payment_method: m.key })}
-                        className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer text-center ${
+                        className={`py-1.5 px-3.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
                           (newEventData.payment_method || "Cash") === m.key
-                            ? "bg-accent-gold text-bg-primary border-accent-gold shadow-md font-bold"
-                            : "bg-[#141414] text-text-muted border-white/10 hover:border-white/25 hover:text-white"
+                            ? "bg-accent-gold text-bg-primary border-accent-gold"
+                            : "bg-transparent text-text-muted border-white/10 hover:border-white/25 hover:text-white"
                         }`}
                       >
                         {m.label}
@@ -2635,17 +2587,13 @@ export default function AdminEventsBudgetPage() {
               </div>
             </div>
 
-            {/* Pinned Footer (ALWAYS VISIBLE - NEVER CUT OFF) */}
-            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-t border-white/10 shrink-0 bg-[#161616]">
+            {/* Pinned Footer */}
+            <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 border-t border-white/10 shrink-0">
               <div className="text-xs">
                 {Number(newEventData.total_amount) > 0 ? (
-                  <div className="flex items-center gap-2">
-                    <span className="text-text-muted">Total: <strong className="text-white font-mono">Rs {Number(newEventData.total_amount).toLocaleString()}</strong></span>
-                    <span className="text-white/20">|</span>
-                    <span className="text-text-muted">
-                      Due: <strong className="text-amber-300 font-mono">Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}</strong>
-                    </span>
-                  </div>
+                  <span className="text-text-muted">
+                    Total: <strong className="text-white font-mono">Rs {Number(newEventData.total_amount).toLocaleString()}</strong>
+                  </span>
                 ) : (
                   <span className="text-[11px] text-text-muted">Enter client name to book</span>
                 )}
@@ -2655,14 +2603,14 @@ export default function AdminEventsBudgetPage() {
                 <button
                   type="button"
                   onClick={() => setNewEventModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submittingNewEvent}
-                  className="px-5 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
+                  className="px-5 py-2 rounded-lg bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-2 shadow-lg disabled:opacity-50 cursor-pointer"
                 >
                   {submittingNewEvent ? (
                     <>
@@ -3496,7 +3444,7 @@ export default function AdminEventsBudgetPage() {
                     type="number"
                     min="0"
                     step="500"
-                    placeholder="e.g. 15000"
+                    placeholder="0"
                     value={spendingAmount}
                     onChange={(e) => setSpendingAmount(e.target.value)}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-sm text-white font-mono placeholder:text-white/20 transition-all"
