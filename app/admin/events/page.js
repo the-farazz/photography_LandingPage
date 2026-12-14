@@ -1326,73 +1326,73 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-3 sm:gap-3.5">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Card 1: Total Bookings */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
+          <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-1.5 sm:mb-2">
               Total Bookings
             </span>
-            <div className="text-xl sm:text-2xl font-extrabold text-white font-mono">
+            <div className="text-xl sm:text-2xl font-extrabold text-white font-mono truncate">
               {metrics.totalEvents}
             </div>
           </div>
 
           {/* Card 2: Total Deal Value */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
+          <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-1.5 sm:mb-2">
               Total Deal Value
             </span>
-            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-white font-mono whitespace-nowrap">
+            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-white font-mono truncate">
               {formatPKR(metrics.totalDealValue)}
             </div>
           </div>
 
           {/* Card 3: Cash Received */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-emerald-500/20 relative shadow-lg flex flex-col justify-center">
+          <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/20 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-1.5 sm:mb-2">
               Cash Received
             </span>
-            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-emerald-400 font-mono whitespace-nowrap">
+            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-emerald-400 font-mono truncate">
               {formatPKR(metrics.totalPaid)}
             </div>
           </div>
 
           {/* Card 4: Remaining Balance (RED) */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-rose-500/25 relative shadow-lg flex flex-col justify-center">
+          <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-rose-500/25 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-rose-400 block mb-1.5 sm:mb-2">
               Remaining Balance
             </span>
-            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-rose-400 font-mono whitespace-nowrap">
+            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-rose-400 font-mono truncate">
               {formatPKR(metrics.totalRemaining)}
             </div>
           </div>
 
           {/* Card 5: Team Spending */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-amber-500/20 relative shadow-lg flex flex-col justify-center">
+          <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-amber-500/20 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-400 block mb-1.5 sm:mb-2">
               Team Spending
             </span>
-            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-amber-400 font-mono whitespace-nowrap">
+            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-amber-400 font-mono truncate">
               {formatPKR(metrics.totalSpending)}
             </div>
           </div>
 
           {/* Card 6: Net Profit (Cash in Hand) */}
-          <div className="bg-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-emerald-500/30 relative shadow-lg flex flex-col justify-center">
+          <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/30 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-1.5 sm:mb-2">
               Net Profit
             </span>
-            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-emerald-300 font-mono whitespace-nowrap">
+            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-emerald-300 font-mono truncate">
               {formatPKR(metrics.netProfit)}
             </div>
           </div>
 
-          {/* Card 7: Expected Profit (Spans full width on mobile/tablet so no dangling odd card!) */}
-          <div className="col-span-2 sm:col-span-3 lg:col-span-2 xl:col-span-1 bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-3.5 sm:p-4 md:p-5 border border-accent-gold/40 relative shadow-xl flex flex-col justify-center">
+          {/* Card 7: Expected Profit (Fills remaining columns cleanly across breakpoints) */}
+          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2 bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 border border-accent-gold/40 relative shadow-xl flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-accent-gold block mb-1.5 sm:mb-2">
               Expected Profit
             </span>
-            <div className="text-base sm:text-xl xl:text-2xl font-extrabold text-accent-gold font-mono whitespace-nowrap">
+            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-accent-gold font-mono truncate">
               {formatPKR(metrics.expectedProfit)}
             </div>
           </div>
