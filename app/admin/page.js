@@ -88,12 +88,13 @@ export default function AdminInvoicePage() {
   const [hasGlobalAlbum, setHasGlobalAlbum] = useState(false);
   const [openOccasionIdx, setOpenOccasionIdx] = useState(null);
 
-  // Per-event programs list (Occasion, Date, Specific Services: Photo, Video, Drone)
+  // Per-event programs list (Occasion, Date, Venue, Specific Services: Photo, Video, Drone)
   const [programs, setPrograms] = useState([
     {
       id: "inv_prog_1",
       name: "Mayun",
       date: "",
+      venue: "",
       services: {
         photography: true,
         videography: true,
@@ -121,6 +122,7 @@ export default function AdminInvoicePage() {
         id: "inv_prog_1",
         name: "Mayun",
         date: "",
+        venue: "",
         services: {
           photography: true,
           videography: true,
@@ -218,6 +220,7 @@ export default function AdminInvoicePage() {
         id: `inv_prog_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         name: nextPreset,
         date: nextDateStr,
+        venue: "",
         services: {
           photography: true,
           videography: true,
@@ -332,6 +335,7 @@ export default function AdminInvoicePage() {
         id: "inv_prog_1",
         name: "Mayun",
         date: "",
+        venue: "",
         services: { photography: true, videography: true, drone: false },
       },
     ];
@@ -926,6 +930,20 @@ FS Visuals Karachi | +92 327 3129464`;
                         className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all cursor-pointer font-medium [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
                       />
                     </div>
+                  </div>
+
+                  {/* Venue / Location */}
+                  <div>
+                    <label className="text-[10px] font-bold uppercase tracking-wider text-text-muted block mb-1">
+                      Venue / Location
+                    </label>
+                    <input
+                      type="text"
+                      value={prog.venue || ""}
+                      onChange={(e) => handleUpdateProgram(idx, "venue", e.target.value)}
+                      placeholder="Enter venue"
+                      className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
+                    />
                   </div>
 
                   {/* Per-Event Services: Photo, Video, Drone */}

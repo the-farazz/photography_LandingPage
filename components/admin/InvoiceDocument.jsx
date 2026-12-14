@@ -272,10 +272,11 @@ export default function InvoiceDocument({ data, id = "printable-invoice" }) {
                 {validPrograms.map((prog, idx) => {
                   const svcText = formatProgramServices(prog.services);
                   const dateLabel = prog.date ? formatDateDisplay(prog.date) : "";
+                  const venueText = (prog.venue || prog.location || "").trim();
                   return (
                     <div
                       key={prog.id || idx}
-                      className="grid grid-cols-12 py-2 px-3 items-center"
+                      className="grid grid-cols-12 py-2.5 px-3 items-center"
                     >
                       <div className="col-span-6 pr-4">
                         <div
@@ -289,10 +290,18 @@ export default function InvoiceDocument({ data, id = "printable-invoice" }) {
                           )}
                           <span>{prog.name || `Event ${idx + 1}`}</span>
                         </div>
+                        {venueText && (
+                          <div
+                            className="text-[11px] text-[#212529] font-medium mt-0.5 leading-snug"
+                            style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 500 }}
+                          >
+                            Venue: {venueText}
+                          </div>
+                        )}
                         {svcText && (
                           <div
-                            className="text-[11px] text-[#495057] font-medium mt-0.5 leading-snug"
-                            style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 500 }}
+                            className="text-[10.5px] text-[#6c757d] font-normal mt-0.5 leading-snug"
+                            style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 400 }}
                           >
                             {svcText}
                           </div>
