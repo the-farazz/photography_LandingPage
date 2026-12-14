@@ -66,15 +66,15 @@ export async function PATCH(req, { params }) {
     if (body.service_type !== undefined) updatePayload.service_type = body.service_type;
     if (body.notes !== undefined) updatePayload.notes = body.notes;
 
-    if (body.total_amount !== undefined) {
-      updatePayload.total_amount = Number(body.total_amount);
-      if (body.paid_amount !== undefined) {
-        updatePayload.paid_amount = Number(body.paid_amount);
-      }
-      updatePayload.remaining_amount = Math.max(0, updatePayload.total_amount - (updatePayload.paid_amount ?? 0));
-      if (updatePayload.paid_amount <= 0) {
+    if (body.total_amount !== undefined || body.paid_amount !== undefined) {
+      const total = Number(body.total_amount ?? 0);
+      const paid = Number(body.paid_amount ?? 0);
+      updatePayload.total_amount = total;
+      updatePayload.paid_amount = paid;
+      updatePayload.remaining_amount = Math.max(0, total - paid);
+      if (paid <= 0) {
         updatePayload.status = "UNPAID";
-      } else if (updatePayload.remaining_amount <= 0) {
+      } else if (updatePayload.remaining_amount <= 0 && total > 0) {
         updatePayload.status = "FULLY PAID";
       } else {
         updatePayload.status = "PARTIALLY PAID";
@@ -85,7 +85,17 @@ export async function PATCH(req, { params }) {
       .from("event_bookings")
       .update(updatePayload)
       .eq("id", id)
-      .select()
+      .select(`
+        *,
+        event_payments (
+          id,
+          amount,
+          payment_date,
+          payment_method,
+          notes,
+          created_at
+        )
+      `)
       .single();
 
     if (error) {

@@ -93,6 +93,7 @@ export default function AdminEventsBudgetPage() {
   // Global Luxury Album toggle (Common for the whole booking)
   const [hasGlobalAlbum, setHasGlobalAlbum] = useState(false);
   const [openOccasionIdx, setOpenOccasionIdx] = useState(null);
+  const [editingEventId, setEditingEventId] = useState(null);
 
   // Dynamic Programs list (Per-Program Occasion, Date, Venue, Specific Services: Photo, Video, Drone)
   const [programs, setPrograms] = useState([
@@ -313,7 +314,63 @@ export default function AdminEventsBudgetPage() {
   };
 
   const handleOpenNewEventModal = () => {
+    setEditingEventId(null);
     handleResetNewEventForm();
+    setNewEventModalOpen(true);
+  };
+
+  const handleOpenEditEventModal = (ev) => {
+    if (!ev) return;
+    const parsedProgs = parseEventPrograms(ev);
+    const editableProgs = (parsedProgs.length > 0 ? parsedProgs : [
+      {
+        dayIndex: 1,
+        name: ev.event_title || "Mayun",
+        date: ev.event_date || "",
+        venue: ev.event_location || "",
+        services: ev.service_type || "Photography",
+      },
+    ]).map((p, i) => {
+      const sLower = String(p.services || "").toLowerCase();
+      const hasPhoto = sLower.includes("photo");
+      const hasVideo = sLower.includes("video");
+      const hasDrone = sLower.includes("drone");
+      return {
+        id: `prog_edit_${i}_${Date.now()}`,
+        name: p.name || "",
+        date: p.date ? String(p.date).split("T")[0] : "",
+        venue: p.venue || "",
+        services: {
+          photography: hasPhoto || (!hasVideo && !hasDrone && sLower !== "none"),
+          videography: hasVideo,
+          drone: hasDrone,
+        },
+      };
+    });
+
+    const notesStr = String(ev.notes || "");
+    const albumIncluded =
+      notesStr.toLowerCase().includes("album: included") ||
+      String(ev.service_type || "").toLowerCase().includes("album");
+    const spentVal = getEventSpending(ev);
+
+    setNewEventData({
+      client_name: ev.client_name || "",
+      client_phone: ev.client_phone || "",
+      client_email: ev.client_email || "",
+      total_amount: Number(ev.total_amount || 0) > 0 ? String(ev.total_amount) : "",
+      paid_amount: Number(ev.paid_amount || 0) > 0 ? String(ev.paid_amount) : "",
+      total_spending: spentVal > 0 ? String(spentVal) : "",
+      payment_method: ev.payment_method || "Cash",
+      invoice_no: ev.invoice_no || "",
+      notes: getCleanUserNotes(notesStr),
+    });
+    setHasGlobalAlbum(albumIncluded);
+    setPrograms(editableProgs);
+    setEditingEventId(ev.id);
+    setOpenOccasionIdx(null);
+    setCompleteDetailsModalOpen(false);
+    setShootDetailsModalOpen(false);
     setNewEventModalOpen(true);
   };
 
@@ -732,7 +789,7 @@ export default function AdminEventsBudgetPage() {
       const payload = {
         client_name: newEventData.client_name.trim(),
         client_phone: newEventData.client_phone?.trim() || "",
-        client_email: "",
+        client_email: newEventData.client_email || "",
         event_title: eventTitle,
         event_date: primaryDate,
         event_location: programs[0]?.venue?.trim() || "Karachi, Pakistan",
@@ -745,40 +802,85 @@ export default function AdminEventsBudgetPage() {
         notes: notesPayload,
       };
 
-      const res = await fetch("/api/admin/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      if (editingEventId) {
+        const res = await fetch(`/api/admin/events/${editingEventId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
 
-      const data = await res.json().catch(() => ({}));
-      const remaining = Math.max(0, total - paid);
-      const status = paid <= 0 ? "UNPAID" : remaining <= 0 && total > 0 ? "PAID" : "PARTIALLY PAID";
+        const data = await res.json().catch(() => ({}));
+        const remaining = Math.max(0, total - paid);
+        const status = paid <= 0 ? "UNPAID" : remaining <= 0 && total > 0 ? "FULLY PAID" : "PARTIALLY PAID";
 
-      const newEvt = data?.event || {
-        id: `evt_${Date.now()}`,
-        ...payload,
-        total_amount: total,
-        paid_amount: paid,
-        total_spending: spending,
-        remaining_amount: remaining,
-        status,
-        event_payments: paid > 0 ? [
-          {
-            id: `pay_init_${Date.now()}`,
-            amount: paid,
-            payment_date: primaryDate,
-            payment_method: newEventData.payment_method || "Cash",
-            notes: "Initial Advance / Booking Deposit",
+        let updatedRecord = null;
+        const updatedList = events.map((ev) => {
+          if (ev.id === editingEventId) {
+            updatedRecord = data?.event
+              ? {
+                  ...ev,
+                  ...data.event,
+                  total_spending: spending,
+                  event_payments: data.event.event_payments || ev.event_payments || [],
+                }
+              : {
+                  ...ev,
+                  ...payload,
+                  total_amount: total,
+                  paid_amount: paid,
+                  total_spending: spending,
+                  remaining_amount: remaining,
+                  status,
+                };
+            return updatedRecord;
           }
-        ] : [],
-      };
+          return ev;
+        });
 
-      const updated = [newEvt, ...events];
-      updateLocalEvents(updated);
-      setNewEventModalOpen(false);
-      showToast(`Event for ${newEvt.client_name} booked successfully!`);
-      handleResetNewEventForm();
+        updateLocalEvents(updatedList);
+        if (updatedRecord && activeEventForCompleteDetails?.id === editingEventId) {
+          setActiveEventForCompleteDetails(updatedRecord);
+        }
+        setNewEventModalOpen(false);
+        setEditingEventId(null);
+        showToast(`Event for ${payload.client_name} updated successfully!`);
+        handleResetNewEventForm();
+      } else {
+        const res = await fetch("/api/admin/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        const remaining = Math.max(0, total - paid);
+        const status = paid <= 0 ? "UNPAID" : remaining <= 0 && total > 0 ? "PAID" : "PARTIALLY PAID";
+
+        const newEvt = data?.event || {
+          id: `evt_${Date.now()}`,
+          ...payload,
+          total_amount: total,
+          paid_amount: paid,
+          total_spending: spending,
+          remaining_amount: remaining,
+          status,
+          event_payments: paid > 0 ? [
+            {
+              id: `pay_init_${Date.now()}`,
+              amount: paid,
+              payment_date: primaryDate,
+              payment_method: newEventData.payment_method || "Cash",
+              notes: "Initial Advance / Booking Deposit",
+            }
+          ] : [],
+        };
+
+        const updated = [newEvt, ...events];
+        updateLocalEvents(updated);
+        setNewEventModalOpen(false);
+        showToast(`Event for ${newEvt.client_name} booked successfully!`);
+        handleResetNewEventForm();
+      }
     } catch {
       showToast("Event saved successfully.", "success");
     } finally {
@@ -1677,6 +1779,16 @@ export default function AdminEventsBudgetPage() {
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
+                              onClick={() => handleOpenEditEventModal(shoot.rawEvent)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                              title="Edit Event Details & Dates"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => {
                                 setActiveShootForDetails(shoot);
                                 setShootDetailsModalOpen(true);
@@ -1859,6 +1971,16 @@ export default function AdminEventsBudgetPage() {
                               title="View Complete Event Details"
                             >
                               <span>Details</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditEventModal(evt)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                              title="Edit Event Details & Dates"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
                             </button>
 
                             <button
@@ -2191,7 +2313,10 @@ export default function AdminEventsBudgetPage() {
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 md:p-6 overflow-hidden overscroll-none touch-none"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setNewEventModalOpen(false);
+            if (e.target === e.currentTarget) {
+              setNewEventModalOpen(false);
+              setEditingEventId(null);
+            }
           }}
           onWheel={(e) => {
             e.stopPropagation();
@@ -2206,11 +2331,14 @@ export default function AdminEventsBudgetPage() {
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 px-5 sm:px-6 py-4 shrink-0">
               <h3 className="text-base font-bold text-white tracking-tight">
-                Book Event
+                {editingEventId ? "Edit Event" : "Book Event"}
               </h3>
               <button
                 type="button"
-                onClick={() => setNewEventModalOpen(false)}
+                onClick={() => {
+                  setNewEventModalOpen(false);
+                  setEditingEventId(null);
+                }}
                 className="p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -2632,7 +2760,10 @@ export default function AdminEventsBudgetPage() {
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setNewEventModalOpen(false)}
+                  onClick={() => {
+                    setNewEventModalOpen(false);
+                    setEditingEventId(null);
+                  }}
                   className="px-4 py-2 rounded-lg text-xs font-semibold text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
                 >
                   Cancel
@@ -2645,12 +2776,12 @@ export default function AdminEventsBudgetPage() {
                   {submittingNewEvent ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Creating...</span>
+                      <span>{editingEventId ? "Saving..." : "Creating..."}</span>
                     </>
                   ) : (
                     <>
                       <CalendarCheck className="w-4 h-4" />
-                      <span>Confirm Booking</span>
+                      <span>{editingEventId ? "Save Changes" : "Confirm Booking"}</span>
                     </>
                   )}
                 </button>
@@ -3044,13 +3175,24 @@ export default function AdminEventsBudgetPage() {
                 <span>View Financials &rarr;</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setShootDetailsModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white transition-all cursor-pointer"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOpenEditEventModal(activeShootForDetails.rawEvent)}
+                  className="px-3.5 py-2 rounded-xl bg-accent-gold/15 border border-accent-gold/30 text-accent-gold hover:bg-accent-gold hover:text-bg-primary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>Edit Event</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShootDetailsModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white transition-all cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -3102,13 +3244,24 @@ export default function AdminEventsBudgetPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setCompleteDetailsModalOpen(false)}
-                  className="p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditEventModal(ev)}
+                    className="px-3 py-1.5 rounded-lg bg-accent-gold/15 border border-accent-gold/30 text-accent-gold hover:bg-accent-gold hover:text-bg-primary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                    title="Edit Event Details & Dates"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCompleteDetailsModalOpen(false)}
+                    className="p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
               {/* Scrollable Content */}
