@@ -86,6 +86,7 @@ export default function AdminInvoicePage() {
 
   // Global Luxury Album toggle (Common for the entire invoice package)
   const [hasGlobalAlbum, setHasGlobalAlbum] = useState(false);
+  const [openOccasionIdx, setOpenOccasionIdx] = useState(null);
 
   // Per-event programs list (Occasion, Date, Specific Services: Photo, Video, Drone)
   const [programs, setPrograms] = useState([
@@ -831,30 +832,69 @@ FS Visuals Karachi | +92 327 3129464`;
                         Event / Occasion
                       </label>
                       <div className="relative">
-                        <select
-                          value={
-                            PROGRAM_PRESETS.includes(prog.name)
-                              ? prog.name
-                              : prog.name
-                              ? "Custom"
-                              : "Mayun"
-                          }
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            handleUpdateProgram(idx, "name", val === "Custom" ? "" : val);
+                        <input
+                          type="text"
+                          value={prog.name || ""}
+                          onFocus={(e) => {
+                            setOpenOccasionIdx(idx);
+                            e.target.select();
                           }}
-                          className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-white/10 text-xs text-white focus:border-accent-gold/50 focus:outline-none transition-all font-medium cursor-pointer appearance-none pr-8"
+                          onBlur={() => setOpenOccasionIdx(null)}
+                          onChange={(e) => {
+                            handleUpdateProgram(idx, "name", e.target.value);
+                            setOpenOccasionIdx(idx);
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === "Escape") {
+                              if (e.key === "Enter") e.preventDefault();
+                              setOpenOccasionIdx(null);
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          placeholder="Select or type occasion"
+                          className="w-full px-3 py-2 pr-8 rounded-xl bg-[#121212] border border-white/10 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold/50 focus:outline-none transition-all font-medium"
+                        />
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setOpenOccasionIdx(openOccasionIdx === idx ? null : idx);
+                          }}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-text-muted hover:text-white cursor-pointer"
                         >
-                          {PROGRAM_PRESETS.map((preset) => (
-                            <option key={preset} value={preset} className="bg-[#181818] text-white">
-                              {preset}
-                            </option>
-                          ))}
-                          <option value="Custom" className="bg-[#181818] text-accent-gold font-bold">
-                            Custom / Other...
-                          </option>
-                        </select>
-                        <ChevronDown className="w-3.5 h-3.5 text-text-muted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform ${openOccasionIdx === idx ? "rotate-180" : ""}`} />
+                        </button>
+
+                        {openOccasionIdx === idx && (() => {
+                          const q = (prog.name || "").trim().toLowerCase();
+                          const options = !q || PROGRAM_PRESETS.some((p) => p.toLowerCase() === q)
+                            ? PROGRAM_PRESETS
+                            : PROGRAM_PRESETS.filter((p) => p.toLowerCase().includes(q));
+                          if (options.length === 0) return null;
+                          return (
+                            <div className="absolute left-0 right-0 top-full mt-1 z-50 max-h-48 overflow-y-auto rounded-lg bg-[#1c1c1c] border border-white/15 shadow-xl py-1">
+                              {options.map((preset) => (
+                                <button
+                                  key={preset}
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    handleUpdateProgram(idx, "name", preset);
+                                    setOpenOccasionIdx(null);
+                                  }}
+                                  className={`w-full text-left px-3 py-2 text-xs transition-colors cursor-pointer ${
+                                    prog.name === preset
+                                      ? "bg-accent-gold/15 text-accent-gold font-semibold"
+                                      : "text-white hover:bg-white/10"
+                                  }`}
+                                >
+                                  {preset}
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
@@ -887,18 +927,6 @@ FS Visuals Karachi | +92 327 3129464`;
                       />
                     </div>
                   </div>
-
-                  {/* Custom occasion text input when Custom is selected */}
-                  {(!PROGRAM_PRESETS.includes(prog.name) || prog.name === "") && (
-                    <input
-                      type="text"
-                      value={prog.name}
-                      onChange={(e) => handleUpdateProgram(idx, "name", e.target.value)}
-                      placeholder="Enter event name"
-                      className="w-full px-3 py-2 rounded-xl bg-[#121212] border border-accent-gold/40 text-xs text-white placeholder:text-text-muted/40 focus:border-accent-gold focus:outline-none transition-all font-medium"
-                      autoFocus
-                    />
-                  )}
 
                   {/* Per-Event Services: Photo, Video, Drone */}
                   <div className="pt-1.5 border-t border-white/5 space-y-1.5">
