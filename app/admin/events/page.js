@@ -3220,39 +3220,28 @@ export default function AdminEventsBudgetPage() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-[#121212] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95"
+              className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-lg shadow-2xl flex flex-col max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95"
             >
               {/* Header (Pinned) */}
-              <div className="flex items-center justify-between border-b border-white/10 p-4 sm:p-5 pb-3 sm:pb-4 shrink-0 bg-[#141414]">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-accent-gold/10 border border-accent-gold/30 flex items-center justify-center text-accent-gold">
-                    <CalendarCheck className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-base font-bold text-white tracking-tight">
-                        {ev.client_name}
-                      </h3>
-                      {ev.invoice_no && (
-                        <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-accent-gold">
-                          {ev.invoice_no}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-text-muted">
-                      Complete Event Details &amp; Financial Ledger
-                    </p>
-                  </div>
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <h3 className="text-base font-bold text-white tracking-tight truncate">
+                    {ev.client_name}
+                  </h3>
+                  {ev.invoice_no && (
+                    <span className="text-[11px] font-mono text-accent-gold/90 shrink-0">
+                      {ev.invoice_no}
+                    </span>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleOpenEditEventModal(ev)}
-                    className="px-3 py-1.5 rounded-lg bg-accent-gold/15 border border-accent-gold/30 text-accent-gold hover:bg-accent-gold hover:text-bg-primary text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-lg bg-accent-gold/15 border border-accent-gold/30 text-accent-gold hover:bg-accent-gold hover:text-bg-primary text-xs font-bold transition-all cursor-pointer"
                     title="Edit Event Details & Dates"
                   >
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>Edit</span>
+                    Edit
                   </button>
                   <button
                     type="button"
@@ -3265,104 +3254,81 @@ export default function AdminEventsBudgetPage() {
               </div>
 
               {/* Scrollable Content */}
-              <div className="p-4 sm:p-5 space-y-4 overflow-y-auto">
-                {/* 1. Client & Booking Card */}
-                <div className="bg-[#181818] border border-white/10 rounded-xl p-3.5 space-y-2.5">
+              <div className="px-5 py-4 space-y-5 overflow-y-auto">
+                {/* 1. Client & Booking Info (Flat, no boxes/icons) */}
+                <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
-                      Client &amp; Booking Info
-                    </span>
-                    <span className="text-[11px] text-accent-gold font-mono flex items-center gap-1 font-semibold">
-                      <Calendar className="w-3 h-3" />
-                      Booked: {formatEventDate(ev.created_at || ev.booking_date || ev.event_date)}
+                    <span className="text-text-muted">Booked</span>
+                    <span className="text-white font-mono font-medium">
+                      {formatEventDate(ev.created_at || ev.booking_date || ev.event_date)}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-white/5 text-xs">
-                    {ev.client_phone ? (
-                      <div className="flex items-center justify-between p-2 rounded-lg bg-[#141414] border border-white/5">
-                        <span className="text-text-muted">Contact:</span>
-                        <a
-                          href={`https://wa.me/${ev.client_phone.replace(/[^0-9]/g, "")}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-emerald-400 font-mono font-bold hover:underline"
-                        >
-                          <MessageCircle className="w-3.5 h-3.5" />
-                          <span>{ev.client_phone}</span>
-                        </a>
-                      </div>
-                    ) : null}
+                  {ev.client_phone ? (
+                    <div className="flex items-center justify-between">
+                      <span className="text-text-muted">Contact</span>
+                      <a
+                        href={`https://wa.me/${ev.client_phone.replace(/[^0-9]/g, "")}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-emerald-400 font-mono font-semibold hover:underline"
+                      >
+                        {ev.client_phone}
+                      </a>
+                    </div>
+                  ) : null}
 
-                    {ev.client_email ? (
-                      <div className="flex items-center justify-between p-2 rounded-lg bg-[#141414] border border-white/5">
-                        <span className="text-text-muted">Email:</span>
-                        <span className="text-white font-mono truncate max-w-[140px]">{ev.client_email}</span>
-                      </div>
-                    ) : null}
-
-                    {programs.length <= 1 ? (
-                      <div className="flex items-center justify-between p-2 rounded-lg bg-[#141414] border border-white/5 sm:col-span-2">
-                        <span className="text-text-muted">Location / Venue:</span>
-                        <span className="text-white font-medium flex items-center gap-1">
-                          <MapPin className="w-3 h-3 text-accent-gold/70 shrink-0" />
-                          <span>{programs[0]?.venue || ev.event_location || "Karachi, Pakistan"}</span>
-                        </span>
-                      </div>
-                    ) : null}
-                  </div>
+                  {ev.client_email ? (
+                    <div className="flex items-center justify-between">
+                      <span className="text-text-muted">Email</span>
+                      <span className="text-white font-mono truncate max-w-[240px]">{ev.client_email}</span>
+                    </div>
+                  ) : null}
                 </div>
 
-                {/* 2. Shoot Schedule & Program Breakdown */}
-                <div className="bg-[#181818] border border-white/10 rounded-xl p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
+                {/* 2. Shoot Schedule (Flat list, no boxes/icons) */}
+                <div className="pt-4 border-t border-white/10 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] uppercase font-bold text-text-muted tracking-wider">
                       Shoot Schedule ({programs.length} {programs.length > 1 ? "Days" : "Day"})
                     </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-accent-gold/10 text-accent-gold border border-accent-gold/20">
+                    <span className="text-[11px] font-medium text-accent-gold truncate">
                       {ev.service_type || ev.event_title || "Photography"}
                     </span>
                   </div>
 
-                  <div className="space-y-2">
+                  <div className="divide-y divide-white/5">
                     {programs.map((prog, idx) => {
                       const dObj = formatEventDateWithDay(prog.date);
                       const st = getShootStatus(prog.date);
                       return (
                         <div
                           key={idx}
-                          className="p-3 bg-[#141414] border border-white/5 rounded-xl space-y-2 hover:border-white/10 transition-all"
+                          className={idx === 0 ? "pb-2.5" : "py-2.5"}
                         >
-                          {/* Top row: Day badge, Occasion name, and Status badge */}
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-accent-gold/15 border border-accent-gold/30 text-accent-gold">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-[11px] font-bold text-accent-gold shrink-0">
                                 Day {prog.dayIndex}
                               </span>
-                              <span className="text-xs font-bold text-white tracking-wide">
+                              <span className="text-xs font-bold text-white truncate">
                                 {prog.name}
                               </span>
                             </div>
-                            <span className={`px-2.5 py-0.5 rounded-full text-[9px] border font-bold ${st.color}`}>
+                            <span className="text-[11px] font-semibold text-text-muted shrink-0">
                               {st.label}
                             </span>
                           </div>
 
-                          {/* Detail row: Date, Venue, Services */}
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-white/5 text-[11px]">
-                            <div className="flex items-center gap-1.5 font-mono text-white/90">
-                              <Calendar className="w-3.5 h-3.5 text-accent-gold/80 shrink-0" />
-                              <span>{dObj.date || "Date TBD"}</span>
-                              {dObj.weekday && <span className="text-[10px] text-text-muted">({dObj.weekday})</span>}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-white/90 truncate" title={prog.venue}>
-                              <MapPin className="w-3.5 h-3.5 text-accent-gold/80 shrink-0" />
-                              <span className="truncate">{prog.venue || "Venue TBD"}</span>
-                            </div>
-                            <div className="flex items-center gap-1.5 text-text-muted truncate" title={prog.services}>
-                              <Camera className="w-3.5 h-3.5 text-accent-gold/80 shrink-0" />
-                              <span className="truncate">{prog.services ? prog.services.replace(/\+/g, " + ") : "Photography"}</span>
-                            </div>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-text-muted mt-1">
+                            <span className="font-mono text-white/90 whitespace-nowrap">
+                              {dObj.date || "Date TBD"}
+                              {dObj.weekday ? ` (${dObj.weekday.slice(0, 3)})` : ""}
+                            </span>
+                            <span className="text-white/20">·</span>
+                            <span className="text-white/85">{prog.venue || "Venue TBD"}</span>
+                            <span className="text-white/20">·</span>
+                            <span>{prog.services ? prog.services.replace(/\+/g, " + ") : "Photography"}</span>
                           </div>
                         </div>
                       );
@@ -3372,28 +3338,28 @@ export default function AdminEventsBudgetPage() {
                   {cleanNotes && (
                     <div className="pt-2 border-t border-white/5">
                       <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider block mb-1">
-                        Special Notes / Instructions
+                        Notes
                       </span>
-                      <p className="text-xs text-text-muted/90 bg-[#141414] p-2.5 rounded-lg border border-white/5 leading-relaxed whitespace-pre-wrap">
+                      <p className="text-xs text-text-muted/90 leading-relaxed whitespace-pre-wrap">
                         {cleanNotes}
                       </p>
                     </div>
                   )}
                 </div>
 
-                {/* 3. Financial Summary */}
-                <div className="bg-[#181818] border border-white/10 rounded-xl p-3.5 space-y-3">
+                {/* 3. Financial Summary (Keep the 6 clean amount boxes, remove outer wrapper box) */}
+                <div className="pt-4 border-t border-white/10 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
+                    <span className="text-[11px] uppercase font-bold text-text-muted tracking-wider">
                       Financial Summary
                     </span>
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      className={`text-[10px] font-bold uppercase tracking-wider ${
                         isFullyPaid
-                          ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+                          ? "text-emerald-400"
                           : paid > 0
-                          ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
-                          : "bg-rose-500/10 text-rose-400 border border-rose-500/30"
+                          ? "text-amber-400"
+                          : "text-rose-400"
                       }`}
                     >
                       {ev.status || (isFullyPaid ? "FULLY PAID" : paid > 0 ? "PARTIALLY PAID" : "UNPAID")}
@@ -3405,103 +3371,93 @@ export default function AdminEventsBudgetPage() {
                     const netProfit = paid - eventSpent;
                     const expectedProfit = Math.max(0, total - eventSpent);
                     return (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-center">
-                          <div className="bg-[#121212] p-2.5 rounded-lg border border-white/5">
-                            <span className="text-[10px] text-text-muted block uppercase font-bold">Total Deal</span>
-                            <span className="text-xs font-mono font-bold text-white">
-                              {formatPKR(total)}
-                            </span>
-                          </div>
-                          <div className="bg-[#121212] p-2.5 rounded-lg border border-emerald-500/10">
-                            <span className="text-[10px] text-emerald-400 block uppercase font-bold">Cash Received</span>
-                            <span className="text-xs font-mono font-bold text-emerald-300">
-                              {formatPKR(paid)}
-                            </span>
-                          </div>
-                          <div className="bg-[#121212] p-2.5 rounded-lg border border-rose-500/15">
-                            <span className="text-[10px] text-rose-400 block uppercase font-bold">Remaining</span>
-                            <span className="text-xs font-mono font-bold text-rose-400">
-                              {formatPKR(remaining)}
-                            </span>
-                          </div>
-                          <div className="bg-[#121212] p-2.5 rounded-lg border border-amber-500/20">
-                            <span className="text-[10px] text-amber-400 block uppercase font-bold">Team Spent</span>
-                            <span className="text-xs font-mono font-bold text-amber-300">
-                              {formatPKR(eventSpent)}
-                            </span>
-                          </div>
-                          <div className={`p-2.5 rounded-lg border ${netProfit >= 0 ? "bg-emerald-950/20 border-emerald-500/30" : "bg-rose-950/20 border-rose-500/30"}`}>
-                            <span className={`text-[10px] block uppercase font-bold ${netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>Net Profit</span>
-                            <span className={`text-xs font-mono font-bold ${netProfit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                              {netProfit >= 0 ? formatPKR(netProfit) : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
-                            </span>
-                          </div>
-                          <div className="bg-accent-gold/10 p-2.5 rounded-lg border border-accent-gold/30">
-                            <span className="text-[10px] text-accent-gold block uppercase font-bold">Expected Profit</span>
-                            <span className="text-xs font-mono font-bold text-accent-gold">
-                              {formatPKR(expectedProfit)}
-                            </span>
-                          </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-center">
+                        <div className="bg-[#1a1a1a] p-2.5 rounded-lg border border-white/10">
+                          <span className="text-[10px] text-text-muted block uppercase font-bold">Total Deal</span>
+                          <span className="text-xs font-mono font-bold text-white">
+                            {formatPKR(total)}
+                          </span>
                         </div>
-
-                        {remaining > 0 && (
-                          <div className="flex items-center justify-between text-[11px] px-3 py-1.5 rounded-lg bg-amber-950/20 border border-amber-500/20 text-amber-300 font-mono">
-                            <span>Pending Balance from Client:</span>
-                            <span className="font-bold">{formatPKR(remaining)}</span>
-                          </div>
-                        )}
+                        <div className="bg-[#1a1a1a] p-2.5 rounded-lg border border-emerald-500/20">
+                          <span className="text-[10px] text-emerald-400 block uppercase font-bold">Cash Received</span>
+                          <span className="text-xs font-mono font-bold text-emerald-300">
+                            {formatPKR(paid)}
+                          </span>
+                        </div>
+                        <div className="bg-[#1a1a1a] p-2.5 rounded-lg border border-rose-500/20">
+                          <span className="text-[10px] text-rose-400 block uppercase font-bold">Remaining</span>
+                          <span className="text-xs font-mono font-bold text-rose-400">
+                            {formatPKR(remaining)}
+                          </span>
+                        </div>
+                        <div className="bg-[#1a1a1a] p-2.5 rounded-lg border border-amber-500/20">
+                          <span className="text-[10px] text-amber-400 block uppercase font-bold">Team Spent</span>
+                          <span className="text-xs font-mono font-bold text-amber-300">
+                            {formatPKR(eventSpent)}
+                          </span>
+                        </div>
+                        <div className={`p-2.5 rounded-lg border ${netProfit >= 0 ? "bg-emerald-950/20 border-emerald-500/30" : "bg-rose-950/20 border-rose-500/30"}`}>
+                          <span className={`text-[10px] block uppercase font-bold ${netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>Net Profit</span>
+                          <span className={`text-xs font-mono font-bold ${netProfit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
+                            {netProfit >= 0 ? formatPKR(netProfit) : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
+                          </span>
+                        </div>
+                        <div className="bg-accent-gold/10 p-2.5 rounded-lg border border-accent-gold/30">
+                          <span className="text-[10px] text-accent-gold block uppercase font-bold">Expected Profit</span>
+                          <span className="text-xs font-mono font-bold text-accent-gold">
+                            {formatPKR(expectedProfit)}
+                          </span>
+                        </div>
                       </div>
                     );
                   })()}
                 </div>
 
-                {/* 4. Payment Installments Ledger */}
-                <div className="bg-[#181818] border border-white/10 rounded-xl p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase font-bold text-text-muted tracking-wider">
-                      Installment History ({Array.isArray(ev.event_payments) ? ev.event_payments.length : 0})
-                    </span>
-                  </div>
+                {/* 4. Installment History (Flat rows, no boxes) */}
+                <div className="pt-4 border-t border-white/10 space-y-2">
+                  <span className="text-[11px] uppercase font-bold text-text-muted tracking-wider block">
+                    Installment History ({Array.isArray(ev.event_payments) ? ev.event_payments.length : 0})
+                  </span>
 
                   {Array.isArray(ev.event_payments) && ev.event_payments.length > 0 ? (
-                    <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                    <div className="divide-y divide-white/5 max-h-36 overflow-y-auto pr-1">
                       {ev.event_payments.map((p, idx) => (
                         <div
                           key={p.id || idx}
-                          className="bg-[#141414] border border-white/5 rounded-lg p-2.5 flex items-center justify-between text-xs"
+                          className="py-2 flex items-center justify-between text-xs gap-2"
                         >
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="px-1.5 py-0.2 rounded bg-white/5 border border-white/10 text-[10px] font-semibold text-text-primary">
-                                {p.payment_method || "Cash"}
-                              </span>
-                              <span className="text-text-muted font-mono text-[11px]">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-[11px]">
+                              <span className="font-mono text-white/90">
                                 {formatEventDate(p.payment_date)}
+                              </span>
+                              <span className="text-white/20">·</span>
+                              <span className="text-text-muted">
+                                {p.payment_method || "Cash"}
                               </span>
                             </div>
                             {p.notes && (
-                              <p className="text-[11px] text-text-muted/80 italic mt-0.5">
-                                &ldquo;{p.notes}&rdquo;
+                              <p className="text-[11px] text-text-muted/80 mt-0.5 truncate">
+                                {p.notes}
                               </p>
                             )}
                           </div>
-                          <span className="font-mono font-bold text-emerald-400">
+                          <span className="font-mono font-bold text-emerald-400 shrink-0">
                             +Rs {Number(p.amount || 0).toLocaleString()}
                           </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-4 bg-[#141414] rounded-lg border border-white/5 text-xs text-text-muted italic">
-                      No separate installments recorded yet.
-                    </div>
+                    <p className="text-xs text-text-muted py-1">
+                      No installments recorded yet.
+                    </p>
                   )}
                 </div>
               </div>
 
-              {/* Footer */}
-              <div className="flex flex-wrap items-center justify-between p-4 sm:p-5 pt-3 sm:pt-4 border-t border-white/10 shrink-0 bg-[#141414] gap-2">
+              {/* Footer (Clean single row, no extra icons) */}
+              <div className="flex items-center justify-between px-5 py-3.5 border-t border-white/10 shrink-0 gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   {remaining > 0 ? (
                     <button
@@ -3510,15 +3466,13 @@ export default function AdminEventsBudgetPage() {
                         setCompleteDetailsModalOpen(false);
                         handleOpenPaymentModal(ev);
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md"
+                      className="px-3.5 py-2 rounded-lg bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all cursor-pointer"
                     >
-                      <CreditCard className="w-3.5 h-3.5" />
-                      <span>+ Record Payment</span>
+                      + Payment
                     </button>
                   ) : (
-                    <span className="text-xs text-emerald-400 font-bold flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Fully Cleared</span>
+                    <span className="text-xs text-emerald-400 font-bold">
+                      Fully Paid
                     </span>
                   )}
 
@@ -3528,10 +3482,9 @@ export default function AdminEventsBudgetPage() {
                       setCompleteDetailsModalOpen(false);
                       handleOpenSpendingModal(ev);
                     }}
-                    className="px-3 py-2 rounded-xl bg-white/5 border border-amber-500/30 text-amber-300 font-bold text-xs uppercase tracking-wider hover:bg-amber-500/15 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-3 py-2 rounded-lg border border-amber-500/30 text-amber-300 font-semibold text-xs hover:bg-amber-500/10 transition-all cursor-pointer"
                   >
-                    <Users className="w-3.5 h-3.5" />
-                    <span>Team Spent</span>
+                    Team Spent
                   </button>
 
                   <button
@@ -3540,17 +3493,16 @@ export default function AdminEventsBudgetPage() {
                       setCompleteDetailsModalOpen(false);
                       handleOpenEventInvoice(ev);
                     }}
-                    className="px-3 py-2 rounded-xl bg-white/5 border border-white/15 text-white font-bold text-xs uppercase tracking-wider hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-3 py-2 rounded-lg border border-white/15 text-white font-semibold text-xs hover:text-accent-gold hover:border-accent-gold/40 transition-all cursor-pointer"
                   >
-                    <FileText className="w-3.5 h-3.5 text-accent-gold" />
-                    <span>Invoice</span>
+                    Invoice
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => setCompleteDetailsModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
                 >
                   Close
                 </button>
