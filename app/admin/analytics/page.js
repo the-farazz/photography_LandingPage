@@ -1103,49 +1103,37 @@ export default function AdminAnalyticsPage() {
             No records found in this category.
           </div>
         ) : (
-          <div className="overflow-x-auto touch-pan-x">
-            <div className="sm:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5">⇄ Swipe horizontally to inspect visitor journey logs</div>
-            <table className="w-full min-w-[850px] text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
-                  <th className="px-5 py-3.5">Visitor / Client</th>
-                  <th className="px-5 py-3.5">Intent Score</th>
-                  <th className="px-5 py-3.5">Visitor ID</th>
-                  <th className="px-5 py-3.5">Location</th>
-                  <th className="px-5 py-3.5">Device &amp; OS</th>
-                  <th className="px-5 py-3.5 text-center">Visits</th>
-                  <th className="px-5 py-3.5">Last Active</th>
-                  <th className="px-5 py-3.5 text-right">Journey Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {displayedVisitors.map((v) => {
-                  const lead = leadsMap[v.visitor_id];
-                  const isBot = isBotRecord(v);
-                  const botLabel = getBotLabel(v);
-                  const intent = calculateLeadScore(v, !!lead);
-                  const IntentIcon = intent.icon;
-                  const isActive =
-                    !isBot &&
-                    Date.now() - new Date(v.last_seen || 0).getTime() <
-                      5 * 60 * 1000;
+          <>
+            {/* Mobile Card View (Zero Horizontal Scroll, Smooth Vertical Scroll) */}
+            <div className="md:hidden divide-y divide-white/10">
+              {displayedVisitors.map((v) => {
+                const lead = leadsMap[v.visitor_id];
+                const isBot = isBotRecord(v);
+                const botLabel = getBotLabel(v);
+                const intent = calculateLeadScore(v, !!lead);
+                const IntentIcon = intent.icon;
+                const isActive =
+                  !isBot &&
+                  Date.now() - new Date(v.last_seen || 0).getTime() <
+                    5 * 60 * 1000;
 
-                  return (
-                    <tr
-                      key={v.id || v.visitor_id}
-                      onClick={() => openVisitorHistory(v)}
-                      className={`hover:bg-white/[0.04] transition-colors cursor-pointer ${
-                        lead
-                          ? "bg-emerald-950/20"
-                          : isBot
-                          ? "opacity-75"
-                          : isActive
-                          ? "bg-emerald-950/10"
-                          : ""
-                      }`}
-                    >
-                      {/* Identity Column with Live Heartbeat Indicator */}
-                      <td className="px-5 py-4 font-medium">
+                return (
+                  <div
+                    key={v.id || v.visitor_id}
+                    onClick={() => openVisitorHistory(v)}
+                    className={`p-4 space-y-3 cursor-pointer active:bg-white/[0.04] transition-colors ${
+                      lead
+                        ? "bg-emerald-950/20"
+                        : isBot
+                        ? "opacity-75"
+                        : isActive
+                        ? "bg-emerald-950/10"
+                        : ""
+                    }`}
+                  >
+                    {/* Top Row: Identity + Intent Score */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
                         {lead ? (
                           <div>
                             <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
@@ -1160,16 +1148,16 @@ export default function AdminAnalyticsPage() {
                               ) : (
                                 <UserCheck className="w-3.5 h-3.5 shrink-0" />
                               )}
-                              <span>{lead.name}</span>
+                              <span className="truncate">{lead.name}</span>
                             </div>
-                            <div className="text-[10px] text-text-muted truncate max-w-[150px]">
+                            <div className="text-[10px] text-text-muted truncate mt-0.5">
                               {lead.email}
                             </div>
                           </div>
                         ) : isBot ? (
-                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#1b1b1b] border border-white/10 text-[11px] text-text-muted font-medium">
+                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#1b1b1b] border border-white/10 text-[11px] text-text-muted font-medium max-w-full">
                             <Bot className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                            <span>{botLabel}</span>
+                            <span className="truncate">{botLabel}</span>
                           </div>
                         ) : v.visitor_name ? (
                           <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
@@ -1184,7 +1172,7 @@ export default function AdminAnalyticsPage() {
                             ) : (
                               <User className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                             )}
-                            <span>{v.visitor_name}</span>
+                            <span className="truncate">{v.visitor_name}</span>
                           </div>
                         ) : (
                           <div className="flex items-center gap-2">
@@ -1199,20 +1187,19 @@ export default function AdminAnalyticsPage() {
                             ) : (
                               <User className="w-3.5 h-3.5 text-text-muted shrink-0" />
                             )}
-                            <span className="text-slate-300 font-medium text-xs">
+                            <span className="text-slate-300 font-medium text-xs truncate">
                               Anonymous Visitor
                             </span>
                           </div>
                         )}
-                      </td>
+                      </div>
 
-                      {/* Lead Score / Intent Column */}
-                      <td className="px-5 py-4">
+                      <div className="shrink-0">
                         {isBot ? (
                           <span className="text-[10px] text-text-muted">Automated</span>
                         ) : (
                           <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${intent.color}`}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${intent.color}`}
                           >
                             <IntentIcon className="w-3 h-3" />
                             <span>
@@ -1220,38 +1207,44 @@ export default function AdminAnalyticsPage() {
                             </span>
                           </span>
                         )}
-                      </td>
+                      </div>
+                    </div>
 
-                      <td className="px-5 py-4 font-mono text-[11px] text-accent-gold truncate max-w-[120px]">
-                        {v.visitor_id}
-                      </td>
+                    {/* Metadata Grid */}
+                    <div className="grid grid-cols-2 gap-2 bg-[#0d0d0d] rounded-xl p-2.5 border border-white/5 text-[11px]">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                        <span className="font-medium text-white truncate">
+                          {cleanCity(v.city) ? `${cleanCity(v.city)}, ` : ""}
+                          {formatCountry(v.country)}
+                        </span>
+                      </div>
 
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <MapPin className="w-3.5 h-3.5 text-text-muted shrink-0" />
-                          <span className="font-medium text-white">
-                            {cleanCity(v.city) ? `${cleanCity(v.city)}, ` : ""}
-                            {formatCountry(v.country)}
-                          </span>
-                        </div>
-                      </td>
+                      <div className="flex items-center gap-1.5 text-slate-300 min-w-0">
+                        {v.device === "Mobile" ? (
+                          <Smartphone className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                        ) : v.device === "Tablet" ? (
+                          <Tablet className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        ) : (
+                          <Laptop className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        )}
+                        <span className="truncate">
+                          {v.os} ({v.browser})
+                        </span>
+                      </div>
 
-                      <td className="px-5 py-4">
-                        <div className="flex items-center gap-2 text-slate-300">
-                          {v.device === "Mobile" ? (
-                            <Smartphone className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                          ) : v.device === "Tablet" ? (
-                            <Tablet className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          ) : (
-                            <Laptop className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                          )}
-                          <span>
-                            {v.os} ({v.browser})
-                          </span>
-                        </div>
-                      </td>
+                      <div className="font-mono text-[10px] text-accent-gold truncate">
+                        ID: {v.visitor_id}
+                      </div>
 
-                      <td className="px-5 py-4 text-center">
+                      <div className="text-[10px] text-text-muted truncate">
+                        Active <span className="text-white font-medium">{formatTimeAgo(v.last_seen)}</span>
+                      </div>
+                    </div>
+
+                    {/* Bottom Row: Visits + Journey Button */}
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div className="flex items-center gap-2 text-[10px] text-text-muted">
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold ${
                             (v.visit_count || 1) > 1
@@ -1259,38 +1252,217 @@ export default function AdminAnalyticsPage() {
                               : "bg-white/5 text-text-muted"
                           }`}
                         >
-                          {v.visit_count || 1}x
+                          {v.visit_count || 1}x visits
                         </span>
-                      </td>
+                        <span>First {formatTimeAgo(v.first_seen)}</span>
+                      </div>
 
-                      <td className="px-5 py-4 text-text-muted">
-                        <div className="text-white font-medium">
-                          {formatTimeAgo(v.last_seen)}
-                        </div>
-                        <div className="text-[10px] text-text-muted">
-                          First {formatTimeAgo(v.first_seen)}
-                        </div>
-                      </td>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openVisitorHistory(v);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#1b1b1b] border border-white/10 hover:border-accent-gold/40 text-accent-gold font-bold text-xs transition-colors cursor-pointer shrink-0"
+                      >
+                        <span>View Journey</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-                      <td className="px-5 py-4 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openVisitorHistory(v);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b1b1b] border border-white/10 hover:border-accent-gold/40 text-accent-gold font-bold text-xs transition-colors cursor-pointer"
-                        >
-                          <span>View Journey</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            {/* Desktop Table View */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[850px] text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
+                    <th className="px-5 py-3.5">Visitor / Client</th>
+                    <th className="px-5 py-3.5">Intent Score</th>
+                    <th className="px-5 py-3.5">Visitor ID</th>
+                    <th className="px-5 py-3.5">Location</th>
+                    <th className="px-5 py-3.5">Device &amp; OS</th>
+                    <th className="px-5 py-3.5 text-center">Visits</th>
+                    <th className="px-5 py-3.5">Last Active</th>
+                    <th className="px-5 py-3.5 text-right">Journey Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {displayedVisitors.map((v) => {
+                    const lead = leadsMap[v.visitor_id];
+                    const isBot = isBotRecord(v);
+                    const botLabel = getBotLabel(v);
+                    const intent = calculateLeadScore(v, !!lead);
+                    const IntentIcon = intent.icon;
+                    const isActive =
+                      !isBot &&
+                      Date.now() - new Date(v.last_seen || 0).getTime() <
+                        5 * 60 * 1000;
+
+                    return (
+                      <tr
+                        key={v.id || v.visitor_id}
+                        onClick={() => openVisitorHistory(v)}
+                        className={`hover:bg-white/[0.04] transition-colors cursor-pointer ${
+                          lead
+                            ? "bg-emerald-950/20"
+                            : isBot
+                            ? "opacity-75"
+                            : isActive
+                            ? "bg-emerald-950/10"
+                            : ""
+                        }`}
+                      >
+                        {/* Identity Column with Live Heartbeat Indicator */}
+                        <td className="px-5 py-4 font-medium">
+                          {lead ? (
+                            <div>
+                              <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
+                                {isActive ? (
+                                  <span
+                                    className="relative flex h-2 w-2 shrink-0"
+                                    title="Active browsing right now"
+                                  >
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                                  </span>
+                                ) : (
+                                  <UserCheck className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <span>{lead.name}</span>
+                              </div>
+                              <div className="text-[10px] text-text-muted truncate max-w-[150px]">
+                                {lead.email}
+                              </div>
+                            </div>
+                          ) : isBot ? (
+                            <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#1b1b1b] border border-white/10 text-[11px] text-text-muted font-medium">
+                              <Bot className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                              <span>{botLabel}</span>
+                            </div>
+                          ) : v.visitor_name ? (
+                            <div className="flex items-center gap-2 text-amber-300 font-bold text-xs">
+                              {isActive ? (
+                                <span
+                                  className="relative flex h-2 w-2 shrink-0"
+                                  title="Active browsing right now"
+                                >
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                                </span>
+                              ) : (
+                                <User className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                              )}
+                              <span>{v.visitor_name}</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2">
+                              {isActive ? (
+                                <span
+                                  className="relative flex h-2 w-2 shrink-0"
+                                  title="Active browsing right now"
+                                >
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                                </span>
+                              ) : (
+                                <User className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                              )}
+                              <span className="text-slate-300 font-medium text-xs">
+                                Anonymous Visitor
+                              </span>
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Lead Score / Intent Column */}
+                        <td className="px-5 py-4">
+                          {isBot ? (
+                            <span className="text-[10px] text-text-muted">Automated</span>
+                          ) : (
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border ${intent.color}`}
+                            >
+                              <IntentIcon className="w-3 h-3" />
+                              <span>
+                                {intent.label} ({intent.score}%)
+                              </span>
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="px-5 py-4 font-mono text-[11px] text-accent-gold truncate max-w-[120px]">
+                          {v.visitor_id}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-2">
+                            <MapPin className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                            <span className="font-medium text-white">
+                              {cleanCity(v.city) ? `${cleanCity(v.city)}, ` : ""}
+                              {formatCountry(v.country)}
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-2 text-slate-300">
+                            {v.device === "Mobile" ? (
+                              <Smartphone className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                            ) : v.device === "Tablet" ? (
+                              <Tablet className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            ) : (
+                              <Laptop className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            )}
+                            <span>
+                              {v.os} ({v.browser})
+                            </span>
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4 text-center">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-bold ${
+                              (v.visit_count || 1) > 1
+                                ? "bg-accent-gold/15 text-accent-gold border border-accent-gold/30"
+                                : "bg-white/5 text-text-muted"
+                            }`}
+                          >
+                            {v.visit_count || 1}x
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-4 text-text-muted">
+                          <div className="text-white font-medium">
+                            {formatTimeAgo(v.last_seen)}
+                          </div>
+                          <div className="text-[10px] text-text-muted">
+                            First {formatTimeAgo(v.first_seen)}
+                          </div>
+                        </td>
+
+                        <td className="px-5 py-4 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openVisitorHistory(v);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b1b1b] border border-white/10 hover:border-accent-gold/40 text-accent-gold font-bold text-xs transition-colors cursor-pointer"
+                          >
+                            <span>View Journey</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

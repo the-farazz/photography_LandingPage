@@ -1244,7 +1244,7 @@ FS Visuals Karachi | +92 327 3129464`;
           </div>
 
           {/* Invoice Document Canvas Container */}
-          <div className="w-full overflow-x-auto pb-6 rounded-xl touch-pan-x">
+          <div className="w-full overflow-x-auto pb-6 rounded-xl">
             <div className="min-w-[650px] sm:min-w-0">
               <InvoiceDocument data={formData} id="printable-invoice-preview" />
             </div>

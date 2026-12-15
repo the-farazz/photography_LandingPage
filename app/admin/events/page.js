@@ -1668,7 +1668,7 @@ export default function AdminEventsBudgetPage() {
       {/* ========================================================================= */}
       {activeTab === "schedule" && (
         <div className="bg-[#121212] rounded-2xl border border-white/10 overflow-hidden shadow-xl">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#141414]">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 bg-[#141414]">
             <div className="flex items-center gap-2.5">
               <CalendarDays className="w-4 h-4 text-accent-gold" />
               <h2 className="text-sm font-bold text-text-primary uppercase tracking-wider">
@@ -1707,106 +1707,176 @@ export default function AdminEventsBudgetPage() {
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto touch-pan-x overscroll-x-contain" style={{ WebkitOverflowScrolling: "touch" }}>
-              <div className="md:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5 flex items-center justify-between">
-                <span>⇄ Swipe horizontally to view full schedule</span>
-                <span className="text-accent-gold font-semibold">5 columns</span>
+            <>
+              {/* Mobile Card View (Zero Horizontal Scroll, Smooth Vertical Scroll) */}
+              <div className="md:hidden divide-y divide-white/10">
+                {filteredShoots.map((shoot) => {
+                  const dateObj = formatEventDateWithDay(shoot.shootDate);
+                  const shootStatus = getShootStatus(shoot.shootDate);
+
+                  return (
+                    <div key={shoot.shootId} className="p-4 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-white text-sm font-mono">
+                            {dateObj.date}
+                          </div>
+                          {dateObj.weekday && (
+                            <div className="text-[11px] text-accent-gold/80 font-medium">
+                              {dateObj.weekday}
+                            </div>
+                          )}
+                        </div>
+                        <span
+                          className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] border ${shootStatus.color}`}
+                        >
+                          {shootStatus.label}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="font-bold text-white text-sm break-words">
+                          {shoot.clientName}
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {shoot.totalDays > 1 && (
+                            <span className="px-1.5 py-0.5 rounded bg-accent-gold/15 text-accent-gold font-bold text-[10px] border border-accent-gold/30">
+                              Day {shoot.dayIndex}
+                            </span>
+                          )}
+                          <span className="font-semibold text-text-muted text-xs break-words">
+                            {shoot.dayOccasion}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditEventModal(shoot.rawEvent)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                          title="Edit Event Details & Dates"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveShootForDetails(shoot);
+                            setShootDetailsModalOpen(true);
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                          title="View Event Logistics & Shoot Details"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Details</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <table className="w-full min-w-[680px] text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
-                    <th className="px-5 py-3.5">Shoot Date</th>
-                    <th className="px-5 py-3.5">Client</th>
-                    <th className="px-5 py-3.5">Event</th>
-                    <th className="px-5 py-3.5">Shoot Status</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {filteredShoots.map((shoot) => {
-                    const dateObj = formatEventDateWithDay(shoot.shootDate);
-                    const shootStatus = getShootStatus(shoot.shootDate);
 
-                    return (
-                      <tr
-                        key={shoot.shootId}
-                        className="hover:bg-white/[0.03] transition-colors"
-                      >
-                        {/* 1. Shoot Date with Day of Week */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <div className="flex flex-col gap-0.5">
-                            <span className="font-extrabold text-white text-[13.5px] font-mono">
-                              {dateObj.date}
-                            </span>
-                            {dateObj.weekday && (
-                              <span className="text-[11px] text-accent-gold/80 font-medium">
-                                {dateObj.weekday}
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
+                      <th className="px-5 py-3.5">Shoot Date</th>
+                      <th className="px-5 py-3.5">Client</th>
+                      <th className="px-5 py-3.5">Event</th>
+                      <th className="px-5 py-3.5">Shoot Status</th>
+                      <th className="px-5 py-3.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {filteredShoots.map((shoot) => {
+                      const dateObj = formatEventDateWithDay(shoot.shootDate);
+                      const shootStatus = getShootStatus(shoot.shootDate);
+
+                      return (
+                        <tr
+                          key={shoot.shootId}
+                          className="hover:bg-white/[0.03] transition-colors"
+                        >
+                          {/* 1. Shoot Date with Day of Week */}
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-extrabold text-white text-[13.5px] font-mono">
+                                {dateObj.date}
                               </span>
-                            )}
-                          </div>
-                        </td>
+                              {dateObj.weekday && (
+                                <span className="text-[11px] text-accent-gold/80 font-medium">
+                                  {dateObj.weekday}
+                                </span>
+                              )}
+                            </div>
+                          </td>
 
-                        {/* 2. Client Name (Clean: Name only, contact in Details) */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <span className="font-bold text-white text-[13.5px]">
-                            {shoot.clientName}
-                          </span>
-                        </td>
-
-                        {/* 3. Event Occasion (Clean: Day X + occasion only, no repeating strings or service clutter) */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <div className="flex items-center gap-2">
-                            {shoot.totalDays > 1 && (
-                              <span className="px-1.5 py-0.5 rounded bg-accent-gold/15 text-accent-gold font-bold text-[10px] border border-accent-gold/30">
-                                Day {shoot.dayIndex}
-                              </span>
-                            )}
-                            <span className="font-bold text-white text-xs">
-                              {shoot.dayOccasion}
+                          {/* 2. Client Name (Clean: Name only, contact in Details) */}
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <span className="font-bold text-white text-[13.5px]">
+                              {shoot.clientName}
                             </span>
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* 4. Shoot Status */}
-                        <td className="px-5 py-4 whitespace-nowrap">
-                          <span className={`px-2.5 py-1 rounded-full text-[10px] border ${shootStatus.color}`}>
-                            {shootStatus.label}
-                          </span>
-                        </td>
+                          {/* 3. Event Occasion (Clean: Day X + occasion only, no repeating strings or service clutter) */}
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              {shoot.totalDays > 1 && (
+                                <span className="px-1.5 py-0.5 rounded bg-accent-gold/15 text-accent-gold font-bold text-[10px] border border-accent-gold/30">
+                                  Day {shoot.dayIndex}
+                                </span>
+                              )}
+                              <span className="font-bold text-white text-xs">
+                                {shoot.dayOccasion}
+                              </span>
+                            </div>
+                          </td>
 
-                        {/* 6. Actions: View Shoot Details */}
-                        <td className="px-5 py-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditEventModal(shoot.rawEvent)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
-                              title="Edit Event Details & Dates"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>Edit</span>
-                            </button>
+                          {/* 4. Shoot Status */}
+                          <td className="px-5 py-4 whitespace-nowrap">
+                            <span className={`px-2.5 py-1 rounded-full text-[10px] border ${shootStatus.color}`}>
+                              {shootStatus.label}
+                            </span>
+                          </td>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActiveShootForDetails(shoot);
-                                setShootDetailsModalOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
-                              title="View Event Logistics & Shoot Details"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>Details</span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          {/* 6. Actions: View Shoot Details */}
+                          <td className="px-5 py-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditEventModal(shoot.rawEvent)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                                title="Edit Event Details & Dates"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveShootForDetails(shoot);
+                                  setShootDetailsModalOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                                title="View Event Logistics & Shoot Details"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Details</span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -1816,7 +1886,7 @@ export default function AdminEventsBudgetPage() {
       {/* ========================================================================= */}
       {activeTab === "bookings" && (
         <div className="bg-[#121212] rounded-2xl border border-white/10 overflow-hidden shadow-xl">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-[#141414]">
+          <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 bg-[#141414]">
             <div className="flex items-center gap-2.5">
               <CalendarCheck className="w-4 h-4 text-accent-gold" />
               <h2 className="text-sm font-bold text-text-primary uppercase tracking-wider">
@@ -1855,159 +1925,328 @@ export default function AdminEventsBudgetPage() {
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto touch-pan-x overscroll-x-contain" style={{ WebkitOverflowScrolling: "touch" }}>
-              <div className="xl:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5 flex items-center justify-between">
-                <span>⇄ Swipe horizontally to see all financial columns</span>
-                <span className="text-accent-gold font-semibold">9 columns</span>
-              </div>
-              <table className="w-full min-w-[850px] text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
-                    <th className="px-5 py-3.5">Client</th>
-                    <th className="px-3 py-3.5">Booking Date</th>
-                    <th className="px-3 py-3.5 text-right">Deal Total</th>
-                    <th className="px-3 py-3.5 text-right">Paid</th>
-                    <th className="px-3 py-3.5 text-right">Remaining</th>
-                    <th className="px-3 py-3.5 text-right">Spent</th>
-                    <th className="px-3 py-3.5 text-right">Net Profit</th>
-                    <th className="px-3 py-3.5 text-right">Expected Profit</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/5">
-                  {filteredEvents.map((evt) => {
-                    const total = Number(evt.total_amount || 0);
-                    const paid = Number(evt.paid_amount || 0);
-                    const remaining = Math.max(0, total - paid);
-                    const isFullyPaid = remaining <= 0;
-                    const spent = getEventSpending(evt);
-                    const netProfit = paid - spent;
-                    const expectedProfit = Math.max(0, total - spent);
+            <>
+              {/* Mobile Card View (Zero Horizontal Scroll, Smooth Vertical Scroll) */}
+              <div className="md:hidden divide-y divide-white/10">
+                {filteredEvents.map((evt) => {
+                  const total = Number(evt.total_amount || 0);
+                  const paid = Number(evt.paid_amount || 0);
+                  const remaining = Math.max(0, total - paid);
+                  const isFullyPaid = remaining <= 0;
+                  const spent = getEventSpending(evt);
+                  const netProfit = paid - spent;
+                  const expectedProfit = Math.max(0, total - spent);
 
-                    return (
-                      <tr
-                        key={evt.id}
-                        className="hover:bg-white/[0.03] transition-colors"
-                      >
-                        {/* 1. Client Name Only (Clean: Invoice & Events inside Details) */}
-                        <td className="px-5 py-4 whitespace-nowrap">
+                  return (
+                    <div key={evt.id} className="p-4 space-y-3">
+                      {/* Header: Client + Booking Date + Status */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
                           <button
                             type="button"
                             onClick={() => {
                               setActiveEventForCompleteDetails(evt);
                               setCompleteDetailsModalOpen(true);
                             }}
-                            className="font-bold text-white text-[13.5px] hover:text-accent-gold transition-colors text-left cursor-pointer"
+                            className="font-bold text-white text-sm hover:text-accent-gold transition-colors text-left cursor-pointer break-words"
                             title="Click to view complete event details"
                           >
                             {evt.client_name}
                           </button>
-                        </td>
+                          <div className="text-[11px] text-text-muted font-mono mt-0.5">
+                            Booked: {formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}
+                          </div>
+                        </div>
 
-                        {/* 2. Booking Date */}
-                        <td className="px-3 py-4 whitespace-nowrap">
-                          <span className="font-bold text-white text-xs font-mono">
-                            {formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}
+                        {isFullyPaid ? (
+                          <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold text-[10px] uppercase">
+                            Cleared
                           </span>
-                        </td>
+                        ) : (
+                          <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 font-bold text-[10px] font-mono">
+                            Due {formatPKR(remaining)}
+                          </span>
+                        )}
+                      </div>
 
-                        {/* 3. Deal Total */}
-                        <td className="px-3 py-4 text-right font-extrabold text-white font-mono text-xs sm:text-sm whitespace-nowrap">
-                          {formatPKR(total)}
-                        </td>
+                      {/* Financial Breakdown Grid */}
+                      <div className="grid grid-cols-2 gap-2 bg-[#0d0d0d] rounded-xl p-3 border border-white/5">
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">
+                            Deal Total
+                          </div>
+                          <div className="font-extrabold text-white font-mono text-xs truncate">
+                            {formatPKR(total)}
+                          </div>
+                        </div>
 
-                        {/* 4. Paid */}
-                        <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-emerald-400">
-                          {formatPKR(paid)}
-                        </td>
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">
+                            Paid
+                          </div>
+                          <div className="font-extrabold text-emerald-400 font-mono text-xs truncate">
+                            {formatPKR(paid)}
+                          </div>
+                        </div>
 
-                        {/* 5. Remaining Due */}
-                        <td className="px-3 py-4 text-right whitespace-nowrap font-bold">
-                          {isFullyPaid ? (
-                            <span className="text-emerald-400 font-semibold text-xs">
-                              Cleared
-                            </span>
-                          ) : (
-                            <span className="text-rose-400 font-extrabold font-mono text-xs sm:text-sm">
-                              {formatPKR(remaining)}
-                            </span>
-                          )}
-                        </td>
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">
+                            Remaining
+                          </div>
+                          <div className="font-extrabold font-mono text-xs truncate">
+                            {isFullyPaid ? (
+                              <span className="text-emerald-400 font-semibold font-sans">Cleared</span>
+                            ) : (
+                              <span className="text-rose-400">{formatPKR(remaining)}</span>
+                            )}
+                          </div>
+                        </div>
 
-                        {/* 6. Team Spent */}
-                        <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-amber-400">
-                          {formatPKR(spent)}
-                        </td>
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">
+                            Spent
+                          </div>
+                          <div className="font-extrabold text-amber-400 font-mono text-xs truncate">
+                            {formatPKR(spent)}
+                          </div>
+                        </div>
 
-                        {/* 7. Net Profit (Cash in Hand = Paid - Spent) */}
-                        <td className={`px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold ${netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                          {netProfit >= 0 ? formatPKR(netProfit) : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
-                        </td>
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">
+                            Net Profit
+                          </div>
+                          <div
+                            className={`font-extrabold font-mono text-xs truncate ${
+                              netProfit >= 0 ? "text-emerald-400" : "text-rose-400"
+                            }`}
+                          >
+                            {netProfit >= 0
+                              ? formatPKR(netProfit)
+                              : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
+                          </div>
+                        </div>
 
-                        {/* 8. Expected Profit (Total Deal - Spent) */}
-                        <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-accent-gold">
-                          {formatPKR(expectedProfit)}
-                        </td>
+                        <div className="min-w-0">
+                          <div className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">
+                            Expected Profit
+                          </div>
+                          <div className="font-extrabold text-accent-gold font-mono text-xs truncate">
+                            {formatPKR(expectedProfit)}
+                          </div>
+                        </div>
+                      </div>
 
-                        {/* 6. Actions */}
-                        <td className="px-5 py-4 text-right whitespace-nowrap">
-                          <div className="flex items-center justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPaymentModal(evt)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold hover:text-bg-primary font-bold text-xs uppercase tracking-wider transition-all shadow-sm cursor-pointer"
-                              title="Record payment or manage team spending"
-                            >
-                              <span>+ Pay</span>
-                            </button>
+                      {/* Actions Row */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPaymentModal(evt)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold hover:text-bg-primary font-bold text-xs uppercase tracking-wider transition-all shadow-sm cursor-pointer"
+                          title="Record payment or manage team spending"
+                        >
+                          <span>+ Pay</span>
+                        </button>
 
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveEventForCompleteDetails(evt);
+                            setCompleteDetailsModalOpen(true);
+                          }}
+                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                          title="View Complete Event Details"
+                        >
+                          <span>Details</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditEventModal(evt)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                          title="Edit Event Details & Dates"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEventInvoice(evt)}
+                          className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                          title="Generate & Download Invoice PDF"
+                        >
+                          <span>Invoice</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEvent(evt.id, evt.client_name)}
+                          className="ml-auto p-1.5 rounded-lg bg-rose-950/20 border border-rose-500/20 text-rose-400 hover:bg-rose-900/40 transition-all cursor-pointer"
+                          title="Delete Event"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block overflow-x-auto">
+                <div className="xl:hidden px-4 py-1.5 bg-[#141414] text-[10px] text-text-muted font-mono border-b border-white/5 flex items-center justify-between">
+                  <span>⇄ Scroll horizontally to see all financial columns</span>
+                  <span className="text-accent-gold font-semibold">9 columns</span>
+                </div>
+                <table className="w-full min-w-[850px] text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-white/10 text-text-muted font-bold uppercase tracking-wider text-[10px] bg-[#161616]">
+                      <th className="px-5 py-3.5">Client</th>
+                      <th className="px-3 py-3.5">Booking Date</th>
+                      <th className="px-3 py-3.5 text-right">Deal Total</th>
+                      <th className="px-3 py-3.5 text-right">Paid</th>
+                      <th className="px-3 py-3.5 text-right">Remaining</th>
+                      <th className="px-3 py-3.5 text-right">Spent</th>
+                      <th className="px-3 py-3.5 text-right">Net Profit</th>
+                      <th className="px-3 py-3.5 text-right">Expected Profit</th>
+                      <th className="px-5 py-3.5 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5">
+                    {filteredEvents.map((evt) => {
+                      const total = Number(evt.total_amount || 0);
+                      const paid = Number(evt.paid_amount || 0);
+                      const remaining = Math.max(0, total - paid);
+                      const isFullyPaid = remaining <= 0;
+                      const spent = getEventSpending(evt);
+                      const netProfit = paid - spent;
+                      const expectedProfit = Math.max(0, total - spent);
+
+                      return (
+                        <tr
+                          key={evt.id}
+                          className="hover:bg-white/[0.03] transition-colors"
+                        >
+                          {/* 1. Client Name Only (Clean: Invoice & Events inside Details) */}
+                          <td className="px-5 py-4 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => {
                                 setActiveEventForCompleteDetails(evt);
                                 setCompleteDetailsModalOpen(true);
                               }}
-                              className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
-                              title="View Complete Event Details"
+                              className="font-bold text-white text-[13.5px] hover:text-accent-gold transition-colors text-left cursor-pointer"
+                              title="Click to view complete event details"
                             >
-                              <span>Details</span>
+                              {evt.client_name}
                             </button>
+                          </td>
 
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditEventModal(evt)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
-                              title="Edit Event Details & Dates"
-                            >
-                              <Pencil className="w-3 h-3" />
-                              <span>Edit</span>
-                            </button>
+                          {/* 2. Booking Date */}
+                          <td className="px-3 py-4 whitespace-nowrap">
+                            <span className="font-bold text-white text-xs font-mono">
+                              {formatEventDate(evt.created_at || evt.booking_date || evt.event_date)}
+                            </span>
+                          </td>
 
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEventInvoice(evt)}
-                              className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
-                              title="Generate & Download Invoice PDF"
-                            >
-                              <span>Invoice</span>
-                            </button>
+                          {/* 3. Deal Total */}
+                          <td className="px-3 py-4 text-right font-extrabold text-white font-mono text-xs sm:text-sm whitespace-nowrap">
+                            {formatPKR(total)}
+                          </td>
 
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteEvent(evt.id, evt.client_name)}
-                              className="p-1.5 rounded-lg bg-rose-950/20 border border-rose-500/20 text-rose-400 hover:bg-rose-900/40 transition-all cursor-pointer"
-                              title="Delete Event"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          {/* 4. Paid */}
+                          <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-emerald-400">
+                            {formatPKR(paid)}
+                          </td>
+
+                          {/* 5. Remaining Due */}
+                          <td className="px-3 py-4 text-right whitespace-nowrap font-bold">
+                            {isFullyPaid ? (
+                              <span className="text-emerald-400 font-semibold text-xs">
+                                Cleared
+                              </span>
+                            ) : (
+                              <span className="text-rose-400 font-extrabold font-mono text-xs sm:text-sm">
+                                {formatPKR(remaining)}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* 6. Team Spent */}
+                          <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-amber-400">
+                            {formatPKR(spent)}
+                          </td>
+
+                          {/* 7. Net Profit (Cash in Hand = Paid - Spent) */}
+                          <td className={`px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold ${netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                            {netProfit >= 0 ? formatPKR(netProfit) : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
+                          </td>
+
+                          {/* 8. Expected Profit (Total Deal - Spent) */}
+                          <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-accent-gold">
+                            {formatPKR(expectedProfit)}
+                          </td>
+
+                          {/* 6. Actions */}
+                          <td className="px-5 py-4 text-right whitespace-nowrap">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPaymentModal(evt)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold hover:text-bg-primary font-bold text-xs uppercase tracking-wider transition-all shadow-sm cursor-pointer"
+                                title="Record payment or manage team spending"
+                              >
+                                <span>+ Pay</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveEventForCompleteDetails(evt);
+                                  setCompleteDetailsModalOpen(true);
+                                }}
+                                className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                                title="View Complete Event Details"
+                              >
+                                <span>Details</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditEventModal(evt)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                                title="Edit Event Details & Dates"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEventInvoice(evt)}
+                                className="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-text-primary hover:text-accent-gold hover:border-accent-gold/40 hover:bg-white/10 transition-all text-xs font-semibold cursor-pointer shadow-sm"
+                                title="Generate & Download Invoice PDF"
+                              >
+                                <span>Invoice</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteEvent(evt.id, evt.client_name)}
+                                className="p-1.5 rounded-lg bg-rose-950/20 border border-rose-500/20 text-rose-400 hover:bg-rose-900/40 transition-all cursor-pointer"
+                                title="Delete Event"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}

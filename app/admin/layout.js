@@ -314,7 +314,7 @@ export default function AdminLayout({ children }) {
       {/* ========================================================================= */}
       {/* MAIN VIEWPORT CONTAINER */}
       {/* ========================================================================= */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0 w-full overflow-x-hidden">
+      <div className="flex-1 lg:pl-64 flex flex-col min-w-0 w-full overflow-x-clip">
         {/* Mobile Top Header */}
         <header className="lg:hidden sticky top-0 z-30 h-14 bg-[#111111] border-b border-white/10 px-4 flex items-center justify-between shadow-md">
           <div className="flex items-center gap-3">
