@@ -30,6 +30,7 @@ export default function InvoiceDocument({ data, id = "printable-invoice" }) {
   const getStatusBadge = () => {
     switch (status) {
       case "PAID":
+      case "FULLY PAID":
         return { text: "PAID", bg: "bg-[#e8f5e9]", color: "text-[#2e7d32]" };
       case "UNPAID":
       case "NOT PAID":
@@ -469,7 +470,9 @@ export default function InvoiceDocument({ data, id = "printable-invoice" }) {
           >
             <p>
               <strong className="text-black font-bold">• Remaining Balance:</strong>{" "}
-              The remaining balance of {formatPKR(remainingBalance)} must be paid on the day of the main event.
+              {remainingBalance <= 0 && Number(totalAmount || 0) > 0
+                ? "This invoice has been paid in full. No remaining balance is due."
+                : `The remaining balance of ${formatPKR(remainingBalance)} must be paid on the day of the main event.`}
             </p>
             <p>
               <strong className="text-black font-bold">• Deliverables:</strong>{" "}

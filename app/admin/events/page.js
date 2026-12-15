@@ -59,12 +59,27 @@ export default function AdminEventsBudgetPage() {
   const [activeTab, setActiveTab] = useState("schedule");
   const [scheduleTimeFilter, setScheduleTimeFilter] = useState("ALL"); // ALL, UPCOMING, THIS_MONTH, NEXT_MONTH, PAST
 
+  const toLocalDateStr = (d = new Date()) => {
+    const dt = d instanceof Date ? d : new Date();
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  };
+
+  // Normalized payment status computed directly from total & paid amounts
+  const getEventStatus = (ev) => {
+    const total = Math.max(0, Number(ev?.total_amount || 0));
+    const paid = Math.max(0, Number(ev?.paid_amount || 0));
+    const remaining = Math.max(0, total - paid);
+    if (paid <= 0) return "UNPAID";
+    if (total > 0 && remaining <= 0) return "FULLY PAID";
+    return "PARTIALLY PAID";
+  };
+
   // Modals state
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [paymentModalTab, setPaymentModalTab] = useState("payment"); // 'payment' | 'spending'
   const [activeEventForPayment, setActiveEventForPayment] = useState(null);
   const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split("T")[0]);
+  const [paymentDate, setPaymentDate] = useState(() => toLocalDateStr());
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [submittingPayment, setSubmittingPayment] = useState(false);
@@ -74,6 +89,14 @@ export default function AdminEventsBudgetPage() {
   const [activeEventForSpending, setActiveEventForSpending] = useState(null);
   const [spendingAmount, setSpendingAmount] = useState("");
   const [submittingSpending, setSubmittingSpending] = useState(false);
+
+  // Monthly Page Management Spending state (Keyed by YYYY-MM)
+  const [pageExpenses, setPageExpenses] = useState({});
+  const [pageExpenseModalOpen, setPageExpenseModalOpen] = useState(false);
+  const [pageExpenseMonth, setPageExpenseMonth] = useState(() => toLocalDateStr().slice(0, 7));
+  const [pageExpenseAmount, setPageExpenseAmount] = useState("");
+  const [pageExpenseNote, setPageExpenseNote] = useState("");
+  const [submittingPageExpense, setSubmittingPageExpense] = useState(false);
 
   // New Event Modal state
   const [newEventModalOpen, setNewEventModalOpen] = useState(false);
@@ -96,11 +119,11 @@ export default function AdminEventsBudgetPage() {
   const [editingEventId, setEditingEventId] = useState(null);
 
   // Dynamic Programs list (Per-Program Occasion, Date, Venue, Specific Services: Photo, Video, Drone)
-  const [programs, setPrograms] = useState([
+  const [programs, setPrograms] = useState(() => [
     {
       id: "prog_1",
       name: "Mayun",
-      date: new Date().toISOString().split("T")[0],
+      date: toLocalDateStr(),
       venue: "Karachi, Pakistan",
       services: {
         photography: true,
@@ -127,11 +150,12 @@ export default function AdminEventsBudgetPage() {
     const usedNames = programs.map((p) => p.name);
     const nextPreset = PROGRAM_PRESETS.find((n) => !usedNames.includes(n)) || `Program ${programs.length + 1}`;
     const lastDate = programs[programs.length - 1]?.date;
-    let nextDateStr = new Date().toISOString().split("T")[0];
+    let nextDateStr = toLocalDateStr();
     if (lastDate) {
       const d = new Date(lastDate + (lastDate.includes("T") ? "" : "T00:00:00"));
       if (!isNaN(d.getTime())) {
-        nextDateStr = new Date(d.getTime() + 86400000).toISOString().split("T")[0];
+        d.setDate(d.getDate() + 1);
+        nextDateStr = toLocalDateStr(d);
       }
     }
     setPrograms((prev) => [
@@ -195,7 +219,7 @@ export default function AdminEventsBudgetPage() {
   };
 
   const handleResetNewEventForm = () => {
-    const todayStr = new Date().toISOString().split("T")[0];
+    const todayStr = toLocalDateStr();
     const initialInv = `INV-${new Date().getFullYear()}-${String(Math.floor(1 + Math.random() * 9999)).padStart(4, "0")}`;
     setNewEventData({
       client_name: "",
@@ -228,14 +252,14 @@ export default function AdminEventsBudgetPage() {
     if (!ev) return 0;
     if (ev.total_spending !== undefined && ev.total_spending !== null && ev.total_spending !== "") {
       const val = Number(ev.total_spending);
-      if (!isNaN(val)) return val;
+      if (!isNaN(val)) return Math.max(0, val);
     }
     const notes = String(ev.notes || "");
     if (notes.includes("[SPENT:")) {
       try {
         const sPart = notes.split("[SPENT:")[1].split("]")[0];
         const val = Number(sPart);
-        if (!isNaN(val)) return val;
+        if (!isNaN(val)) return Math.max(0, val);
       } catch {}
     }
     return 0;
@@ -254,8 +278,14 @@ export default function AdminEventsBudgetPage() {
     const targetEvent = activeEventForSpending || activeEventForPayment;
     if (!targetEvent) return;
 
+    const rawSpending = Number(spendingAmount || 0);
+    if (isNaN(rawSpending) || rawSpending < 0) {
+      showToast("Please enter a valid spending amount (0 or more).", "error");
+      return;
+    }
+
     setSubmittingSpending(true);
-    const newSpending = Number(spendingAmount || 0);
+    const newSpending = rawSpending;
     const evId = targetEvent.id;
 
     try {
@@ -263,7 +293,7 @@ export default function AdminEventsBudgetPage() {
       const cleanNotes = oldNotes.replace(/\[SPENT:[^\]]+\]/g, "").trim();
       const updatedNotes = `${cleanNotes} [SPENT:${newSpending}]`.trim();
 
-      await fetch(`/api/admin/events/${evId}`, {
+      const res = await fetch(`/api/admin/events/${evId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -271,6 +301,11 @@ export default function AdminEventsBudgetPage() {
           total_spending: newSpending,
         }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        showToast(data.error || "Failed to save spending.", "error");
+        return;
+      }
 
       const updatedList = events.map((ev) => {
         if (ev.id === evId) {
@@ -542,7 +577,8 @@ export default function AdminEventsBudgetPage() {
       historyModalOpen ||
       shootDetailsModalOpen ||
       completeDetailsModalOpen ||
-      spendingModalOpen;
+      spendingModalOpen ||
+      pageExpenseModalOpen;
 
     if (isAnyModalOpen) {
       const scrollY = window.scrollY;
@@ -580,24 +616,125 @@ export default function AdminEventsBudgetPage() {
     shootDetailsModalOpen,
     completeDetailsModalOpen,
     spendingModalOpen,
+    pageExpenseModalOpen,
   ]);
 
-  // Filter out any fake demo/auto-generated events
+  // Filter out any fake demo/auto-generated events & internal system expense records
   const cleanEventsList = (list) => {
     if (!Array.isArray(list)) return [];
     return list.filter(
       (e) =>
         !String(e.id || "").startsWith("evt_demo_") &&
-        !String(e.client_name || "").startsWith("Client (INV-")
+        !String(e.client_name || "").startsWith("Client (INV-") &&
+        e.status !== "SYSTEM_EXPENSE" &&
+        !String(e.invoice_no || "").startsWith("__PAGE_EXPENSE__") &&
+        e.client_name !== "__SYSTEM_PAGE_EXPENSE__"
     );
   };
 
-  // 1. Fetch real events from Supabase API
+  const updateLocalPageExpenses = (nextMap) => {
+    const safeMap = nextMap && typeof nextMap === "object" ? nextMap : {};
+    setPageExpenses(safeMap);
+    try {
+      if (Object.keys(safeMap).length === 0) {
+        localStorage.removeItem("fsv_page_expenses");
+      } else {
+        localStorage.setItem("fsv_page_expenses", JSON.stringify(safeMap));
+      }
+    } catch {}
+  };
+
+  const handleOpenPageExpenseModal = (monthOverride) => {
+    const targetMonth =
+      monthOverride ||
+      (selectedMonth !== "ALL" ? selectedMonth : toLocalDateStr().slice(0, 7));
+    const existing = pageExpenses[targetMonth];
+    setPageExpenseMonth(targetMonth);
+    setPageExpenseAmount(existing && Number(existing.amount) > 0 ? String(existing.amount) : "");
+    setPageExpenseNote(existing?.note || "");
+    setPageExpenseModalOpen(true);
+  };
+
+  const handleChangePageExpenseMonth = (nextMonth) => {
+    setPageExpenseMonth(nextMonth);
+    const existing = pageExpenses[nextMonth];
+    setPageExpenseAmount(existing && Number(existing.amount) > 0 ? String(existing.amount) : "");
+    setPageExpenseNote(existing?.note || "");
+  };
+
+  const handleSavePageExpense = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const month = String(pageExpenseMonth || "").trim();
+    const amount = Number(pageExpenseAmount || 0);
+    const note = String(pageExpenseNote || "").trim();
+
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      showToast("Please select a valid month.", "error");
+      return;
+    }
+    if (isNaN(amount) || amount < 0) {
+      showToast("Please enter a valid amount (0 or more).", "error");
+      return;
+    }
+
+    setSubmittingPageExpense(true);
+    try {
+      const res = await fetch("/api/admin/page-expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month, amount, note }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        showToast(data.error || "Failed to save page management spend.", "error");
+        return;
+      }
+
+      const saved = data.expense || { month, amount, note };
+      const nextMap = { ...pageExpenses, [month]: saved };
+      updateLocalPageExpenses(nextMap);
+      showToast(`Page Management spend for ${formatMonthName(month)} saved (${formatPKR(amount)})!`);
+      setPageExpenseModalOpen(false);
+    } catch {
+      showToast("Network error saving page management spend.", "error");
+    } finally {
+      setSubmittingPageExpense(false);
+    }
+  };
+
+  const handleDeletePageExpense = async (month) => {
+    if (!confirm(`Remove Page Management expense for ${formatMonthName(month)}?`)) return;
+    try {
+      const res = await fetch(`/api/admin/page-expenses?month=${encodeURIComponent(month)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        showToast(data.error || "Failed to remove expense.", "error");
+        return;
+      }
+      const nextMap = { ...pageExpenses };
+      delete nextMap[month];
+      updateLocalPageExpenses(nextMap);
+      if (pageExpenseMonth === month) {
+        setPageExpenseAmount("");
+        setPageExpenseNote("");
+      }
+      showToast(`Removed Page Management expense for ${formatMonthName(month)}.`);
+    } catch {
+      showToast("Network error removing expense.", "error");
+    }
+  };
+
+  // 1. Fetch real events & monthly page expenses from Supabase API
   const fetchEvents = async () => {
     try {
       setRefreshing(true);
-      const res = await fetch("/api/admin/events");
-      const data = await res.json();
+      const [eventsRes, expensesRes] = await Promise.all([
+        fetch("/api/admin/events"),
+        fetch("/api/admin/page-expenses").catch(() => null),
+      ]);
+      const data = await eventsRes.json();
 
       if (data.success && Array.isArray(data.events)) {
         const clean = cleanEventsList(data.events);
@@ -614,6 +751,13 @@ export default function AdminEventsBudgetPage() {
         try {
           localStorage.removeItem("fsv_cached_events");
         } catch {}
+      }
+
+      if (expensesRes) {
+        const expData = await expensesRes.json().catch(() => null);
+        if (expData?.success && expData.expenses && typeof expData.expenses === "object") {
+          updateLocalPageExpenses(expData.expenses);
+        }
       }
     } catch {
       setEvents([]);
@@ -632,6 +776,13 @@ export default function AdminEventsBudgetPage() {
       if (local) {
         const parsed = cleanEventsList(JSON.parse(local));
         setEvents(parsed);
+      }
+      const localExp = localStorage.getItem("fsv_page_expenses");
+      if (localExp) {
+        const parsedExp = JSON.parse(localExp);
+        if (parsedExp && typeof parsedExp === "object") {
+          setPageExpenses(parsedExp);
+        }
       }
     } catch {}
     fetchEvents();
@@ -655,10 +806,10 @@ export default function AdminEventsBudgetPage() {
     setActiveEventForPayment(event);
     setActiveEventForSpending(event);
     setPaymentModalTab("payment");
-    const rem = Math.max(0, Number(event.remaining_amount ?? (event.total_amount - event.paid_amount)));
+    const rem = Math.max(0, Number(event.total_amount || 0) - Number(event.paid_amount || 0));
     setPaymentAmount(rem > 0 ? String(rem) : "");
     setSpendingAmount(String(getEventSpending(event) || ""));
-    setPaymentDate(new Date().toISOString().split("T")[0]);
+    setPaymentDate(toLocalDateStr());
     setPaymentMethod("Cash");
     setPaymentNotes("");
     setPaymentModalOpen(true);
@@ -690,10 +841,18 @@ export default function AdminEventsBudgetPage() {
       });
 
       const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.success === false) {
+        showToast(data.error || "Failed to record payment. Please try again.", "error");
+        return;
+      }
 
-      const newPaid = Number(activeEventForPayment.paid_amount || 0) + amount;
-      const newRemaining = Math.max(0, Number(activeEventForPayment.total_amount || 0) - newPaid);
-      const newStatus = newRemaining <= 0 ? "FULLY PAID" : "PARTIALLY PAID";
+      const eventTotal = Math.max(0, Number(activeEventForPayment.total_amount || 0));
+      const newPaid =
+        data?.event?.paid_amount !== undefined
+          ? Number(data.event.paid_amount)
+          : Math.max(0, Number(activeEventForPayment.paid_amount || 0)) + amount;
+      const newRemaining = Math.max(0, eventTotal - newPaid);
+      const newStatus = newRemaining <= 0 && eventTotal > 0 ? "FULLY PAID" : "PARTIALLY PAID";
 
       const newPaymentLog = {
         id: data?.payment?.id || `pay_${Date.now()}`,
@@ -704,25 +863,38 @@ export default function AdminEventsBudgetPage() {
         created_at: new Date().toISOString(),
       };
 
+      let updatedRecord = null;
       const updatedList = events.map((ev) => {
         if (ev.id === activeEventForPayment.id) {
           const existingPayments = Array.isArray(ev.event_payments) ? ev.event_payments : [];
-          return {
-            ...ev,
-            paid_amount: newPaid,
-            remaining_amount: newRemaining,
-            status: newStatus,
-            event_payments: [newPaymentLog, ...existingPayments],
-          };
+          updatedRecord = data?.event
+            ? {
+                ...ev,
+                ...data.event,
+                total_spending: getEventSpending(ev),
+                remaining_amount: newRemaining,
+                status: newStatus,
+              }
+            : {
+                ...ev,
+                paid_amount: newPaid,
+                remaining_amount: newRemaining,
+                status: newStatus,
+                event_payments: [newPaymentLog, ...existingPayments],
+              };
+          return updatedRecord;
         }
         return ev;
       });
 
       updateLocalEvents(updatedList);
+      if (updatedRecord && activeEventForCompleteDetails?.id === activeEventForPayment.id) {
+        setActiveEventForCompleteDetails(updatedRecord);
+      }
       setPaymentModalOpen(false);
-      showToast(`Payment of Rs ${amount.toLocaleString()} recorded! Remaining: Rs ${newRemaining.toLocaleString()}`);
+      showToast(`Payment of Rs ${amount.toLocaleString("en-PK")} recorded! Remaining: Rs ${newRemaining.toLocaleString("en-PK")}`);
     } catch {
-      showToast("Payment recorded successfully.", "success");
+      showToast("Network error while recording payment. Please try again.", "error");
     } finally {
       setSubmittingPayment(false);
     }
@@ -742,7 +914,7 @@ export default function AdminEventsBudgetPage() {
     setSubmittingNewEvent(true);
     try {
       const validDates = programs.map((p) => p.date).filter(Boolean);
-      const primaryDate = validDates[0] || new Date().toISOString().split("T")[0];
+      const primaryDate = validDates[0] || toLocalDateStr();
       const datesMeta = validDates.length > 0 ? `[DATES:${validDates.join(",")}] ` : "";
       const durLabel = programs.length > 1 ? `Duration: ${programs.length} Days | ` : "Duration: 1 Day | ";
 
@@ -782,7 +954,7 @@ export default function AdminEventsBudgetPage() {
       }).join(" | ");
 
       const albumMeta = hasGlobalAlbum ? " | Album: Included" : "";
-      const spending = Number(newEventData.total_spending || 0);
+      const spending = Math.max(0, Number(newEventData.total_spending || 0));
       const spendingMeta = spending > 0 ? ` [SPENT:${spending}]` : "";
       const notesPayload = `${datesMeta}${durLabel}${programsSummary}${albumMeta}${spendingMeta}${newEventData.notes ? ` | ${newEventData.notes}` : ""}`;
 
@@ -853,8 +1025,12 @@ export default function AdminEventsBudgetPage() {
         });
 
         const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+          showToast(data.error || "Failed to book event. Please try again.", "error");
+          return;
+        }
         const remaining = Math.max(0, total - paid);
-        const status = paid <= 0 ? "UNPAID" : remaining <= 0 && total > 0 ? "PAID" : "PARTIALLY PAID";
+        const status = paid <= 0 ? "UNPAID" : remaining <= 0 && total > 0 ? "FULLY PAID" : "PARTIALLY PAID";
 
         const newEvt = data?.event || {
           id: `evt_${Date.now()}`,
@@ -939,17 +1115,24 @@ export default function AdminEventsBudgetPage() {
         }
       }
     });
+    Object.keys(pageExpenses || {}).forEach((monthKey) => {
+      if (/^\d{4}-\d{2}$/.test(monthKey)) {
+        monthsSet.add(monthKey);
+      }
+    });
     return Array.from(monthsSet).sort().reverse();
-  }, [events]);
+  }, [events, pageExpenses]);
 
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
-      if (selectedMonth !== "ALL" && ev.event_date) {
+      if (selectedMonth !== "ALL") {
+        if (!ev.event_date) return false;
         const d = new Date(ev.event_date + (ev.event_date.includes("T") ? "" : "T00:00:00"));
+        if (isNaN(d.getTime())) return false;
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
         if (key !== selectedMonth) return false;
       }
-      if (statusFilter !== "ALL" && ev.status !== statusFilter) {
+      if (statusFilter !== "ALL" && getEventStatus(ev) !== statusFilter) {
         return false;
       }
       if (searchQuery.trim()) {
@@ -1155,8 +1338,8 @@ export default function AdminEventsBudgetPage() {
     let unpaidCount = 0;
 
     filteredEvents.forEach((ev) => {
-      const t = Number(ev.total_amount || 0);
-      const p = Number(ev.paid_amount || 0);
+      const t = Math.max(0, Number(ev.total_amount || 0));
+      const p = Math.max(0, Number(ev.paid_amount || 0));
       const r = Math.max(0, t - p);
       const s = getEventSpending(ev);
 
@@ -1165,15 +1348,27 @@ export default function AdminEventsBudgetPage() {
       totalRemaining += r;
       totalSpending += s;
 
-      if (r <= 0) fullyPaidCount++;
+      if (t > 0 && r <= 0) fullyPaidCount++;
       else if (p > 0) partialCount++;
       else unpaidCount++;
     });
 
-    const expectedProfit = Math.max(0, totalDealValue - totalSpending);
-    const netProfit = Math.max(0, totalPaid - totalSpending);
+    const pageManagementSpend =
+      selectedMonth === "ALL"
+        ? Object.values(pageExpenses || {}).reduce(
+            (sum, item) => sum + Math.max(0, Number(item?.amount || 0)),
+            0
+          )
+        : Math.max(0, Number(pageExpenses?.[selectedMonth]?.amount || 0));
+
+    const pageExpenseMonthsCount = Object.values(pageExpenses || {}).filter(
+      (item) => Number(item?.amount || 0) > 0
+    ).length;
+
+    const expectedProfit = totalDealValue - totalSpending - pageManagementSpend;
+    const netProfit = totalPaid - totalSpending - pageManagementSpend;
     const profitMargin = totalDealValue > 0 ? Math.round((expectedProfit / totalDealValue) * 100) : 0;
-    const collectionRate = totalDealValue > 0 ? Math.round((totalPaid / totalDealValue) * 100) : 0;
+    const collectionRate = totalDealValue > 0 ? Math.min(100, Math.round((totalPaid / totalDealValue) * 100)) : 0;
 
     return {
       totalEvents: filteredEvents.length,
@@ -1181,6 +1376,8 @@ export default function AdminEventsBudgetPage() {
       totalPaid,
       totalRemaining,
       totalSpending,
+      pageManagementSpend,
+      pageExpenseMonthsCount,
       netProfit,
       expectedProfit,
       netRevenue: expectedProfit,
@@ -1190,22 +1387,28 @@ export default function AdminEventsBudgetPage() {
       partialCount,
       unpaidCount,
     };
-  }, [filteredEvents]);
+  }, [filteredEvents, pageExpenses, selectedMonth]);
 
   const formatPKR = (amount) => {
-    return `Rs ${Number(amount || 0).toLocaleString("en-PK")}`;
+    const n = Number(amount || 0);
+    if (n < 0) {
+      return `-Rs ${Math.abs(n).toLocaleString("en-PK")}`;
+    }
+    return `Rs ${n.toLocaleString("en-PK")}`;
   };
 
   const formatMonthName = (yearMonth) => {
     if (yearMonth === "ALL") return "All Months";
-    const [year, month] = yearMonth.split("-");
+    if (!yearMonth || !String(yearMonth).includes("-")) return "Selected Month";
+    const [year, month] = String(yearMonth).split("-");
     const d = new Date(Number(year), Number(month) - 1, 1);
+    if (isNaN(d.getTime())) return yearMonth;
     return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
   };
 
   const scheduleMetrics = useMemo(() => {
-    const todayStr = new Date().toISOString().split("T")[0];
     const now = new Date();
+    const todayStr = toLocalDateStr(now);
     const curYear = now.getFullYear();
     const curMonth = now.getMonth();
 
@@ -1215,14 +1418,15 @@ export default function AdminEventsBudgetPage() {
     let nextMonthCount = 0;
 
     allShoots.forEach((s) => {
-      if (s.shootDate >= todayStr) {
+      const shootDateOnly = s.shootDate ? String(s.shootDate).split("T")[0] : "";
+      if (shootDateOnly && shootDateOnly >= todayStr) {
         upcomingCount++;
       }
-      if (s.shootDate === todayStr) {
+      if (shootDateOnly && shootDateOnly === todayStr) {
         todayCount++;
       }
-      if (s.shootDate) {
-        const d = new Date(s.shootDate + (s.shootDate.includes("T") ? "" : "T00:00:00"));
+      if (shootDateOnly) {
+        const d = new Date(`${shootDateOnly}T00:00:00`);
         if (!isNaN(d.getTime())) {
           if (d.getFullYear() === curYear && d.getMonth() === curMonth) {
             thisMonthCount++;
@@ -1428,7 +1632,7 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Card 1: Total Bookings */}
           <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-1.5 sm:mb-2">
@@ -1479,24 +1683,62 @@ export default function AdminEventsBudgetPage() {
             </div>
           </div>
 
-          {/* Card 6: Net Profit (Cash in Hand) */}
-          <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-emerald-500/30 relative shadow-lg flex flex-col justify-center">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-1.5 sm:mb-2">
+          {/* Card 6: Page Management (Monthly Spend — Deducted from Net Profit) */}
+          <button
+            type="button"
+            onClick={() => handleOpenPageExpenseModal()}
+            className="min-w-0 text-left bg-[#121212] hover:bg-[#16131c] rounded-2xl p-4 sm:p-5 border border-violet-500/25 hover:border-violet-400/60 relative shadow-lg flex flex-col justify-center transition-all cursor-pointer group"
+            title="Click to set or edit monthly Page Management spending"
+          >
+            <div className="flex items-center justify-between gap-1.5 mb-1.5 sm:mb-2">
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-violet-400 truncate">
+                Page Management
+              </span>
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-violet-500/15 border border-violet-500/30 text-[9px] font-bold text-violet-300 group-hover:bg-violet-500/25 shrink-0">
+                <Pencil className="w-2.5 h-2.5" />
+                <span className="hidden sm:inline">Edit</span>
+              </span>
+            </div>
+            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-violet-300 font-mono truncate">
+              {formatPKR(metrics.pageManagementSpend)}
+            </div>
+            <span className="text-[10px] text-text-muted mt-1 truncate block">
+              {selectedMonth !== "ALL"
+                ? formatMonthName(selectedMonth)
+                : metrics.pageExpenseMonthsCount > 0
+                ? `${metrics.pageExpenseMonthsCount} ${metrics.pageExpenseMonthsCount === 1 ? "month" : "months"} logged`
+                : "Tap to add monthly spend"}
+            </span>
+          </button>
+
+          {/* Card 7: Net Profit (Cash in Hand = Cash Received - Team Spending - Page Management) */}
+          <div className={`min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 relative shadow-lg flex flex-col justify-center border ${metrics.netProfit >= 0 ? "border-emerald-500/30" : "border-rose-500/30"}`}>
+            <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block mb-1.5 sm:mb-2 ${metrics.netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
               Net Profit
             </span>
-            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-emerald-300 font-mono truncate">
+            <div className={`text-lg sm:text-xl lg:text-2xl font-extrabold font-mono truncate ${metrics.netProfit >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
               {formatPKR(metrics.netProfit)}
             </div>
+            {metrics.pageManagementSpend > 0 && (
+              <span className="text-[10px] text-text-muted mt-1 truncate block">
+                After Team &amp; Page spend
+              </span>
+            )}
           </div>
 
-          {/* Card 7: Expected Profit (Fills remaining columns cleanly across breakpoints) */}
-          <div className="min-w-0 col-span-2 sm:col-span-3 lg:col-span-2 bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 border border-accent-gold/40 relative shadow-xl flex flex-col justify-center">
-            <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-accent-gold block mb-1.5 sm:mb-2">
+          {/* Card 8: Expected Profit (Total Deal - Team Spending - Page Management) */}
+          <div className={`min-w-0 bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 relative shadow-xl flex flex-col justify-center border ${metrics.expectedProfit >= 0 ? "border-accent-gold/40" : "border-rose-500/40"}`}>
+            <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block mb-1.5 sm:mb-2 ${metrics.expectedProfit >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
               Expected Profit
             </span>
-            <div className="text-lg sm:text-xl lg:text-2xl font-extrabold text-accent-gold font-mono truncate">
+            <div className={`text-lg sm:text-xl lg:text-2xl font-extrabold font-mono truncate ${metrics.expectedProfit >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
               {formatPKR(metrics.expectedProfit)}
             </div>
+            {metrics.pageManagementSpend > 0 && (
+              <span className="text-[10px] text-text-muted mt-1 truncate block">
+                After Team &amp; Page spend
+              </span>
+            )}
           </div>
         </div>
       )}
@@ -1929,13 +2171,13 @@ export default function AdminEventsBudgetPage() {
               {/* Mobile Card View (Zero Horizontal Scroll, Smooth Vertical Scroll) */}
               <div className="md:hidden divide-y divide-white/10">
                 {filteredEvents.map((evt) => {
-                  const total = Number(evt.total_amount || 0);
-                  const paid = Number(evt.paid_amount || 0);
+                  const total = Math.max(0, Number(evt.total_amount || 0));
+                  const paid = Math.max(0, Number(evt.paid_amount || 0));
                   const remaining = Math.max(0, total - paid);
-                  const isFullyPaid = remaining <= 0;
+                  const isFullyPaid = total > 0 && remaining <= 0;
                   const spent = getEventSpending(evt);
                   const netProfit = paid - spent;
-                  const expectedProfit = Math.max(0, total - spent);
+                  const expectedProfit = total - spent;
 
                   return (
                     <div key={evt.id} className="p-4 space-y-3">
@@ -1961,6 +2203,10 @@ export default function AdminEventsBudgetPage() {
                         {isFullyPaid ? (
                           <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold text-[10px] uppercase">
                             Cleared
+                          </span>
+                        ) : total <= 0 ? (
+                          <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-text-muted font-bold text-[10px] uppercase">
+                            TBD
                           </span>
                         ) : (
                           <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 font-bold text-[10px] font-mono">
@@ -1996,6 +2242,8 @@ export default function AdminEventsBudgetPage() {
                           <div className="font-extrabold font-mono text-xs truncate">
                             {isFullyPaid ? (
                               <span className="text-emerald-400 font-semibold font-sans">Cleared</span>
+                            ) : total <= 0 ? (
+                              <span className="text-text-muted font-semibold font-sans">TBD</span>
                             ) : (
                               <span className="text-rose-400">{formatPKR(remaining)}</span>
                             )}
@@ -2030,7 +2278,11 @@ export default function AdminEventsBudgetPage() {
                           <div className="text-[10px] uppercase tracking-wider text-text-muted font-semibold">
                             Expected Profit
                           </div>
-                          <div className="font-extrabold text-accent-gold font-mono text-xs truncate">
+                          <div
+                            className={`font-extrabold font-mono text-xs truncate ${
+                              expectedProfit >= 0 ? "text-accent-gold" : "text-rose-400"
+                            }`}
+                          >
                             {formatPKR(expectedProfit)}
                           </div>
                         </div>
@@ -2114,13 +2366,13 @@ export default function AdminEventsBudgetPage() {
                   </thead>
                   <tbody className="divide-y divide-white/5">
                     {filteredEvents.map((evt) => {
-                      const total = Number(evt.total_amount || 0);
-                      const paid = Number(evt.paid_amount || 0);
+                      const total = Math.max(0, Number(evt.total_amount || 0));
+                      const paid = Math.max(0, Number(evt.paid_amount || 0));
                       const remaining = Math.max(0, total - paid);
-                      const isFullyPaid = remaining <= 0;
+                      const isFullyPaid = total > 0 && remaining <= 0;
                       const spent = getEventSpending(evt);
                       const netProfit = paid - spent;
-                      const expectedProfit = Math.max(0, total - spent);
+                      const expectedProfit = total - spent;
 
                       return (
                         <tr
@@ -2165,6 +2417,10 @@ export default function AdminEventsBudgetPage() {
                               <span className="text-emerald-400 font-semibold text-xs">
                                 Cleared
                               </span>
+                            ) : total <= 0 ? (
+                              <span className="text-text-muted font-semibold text-xs">
+                                TBD
+                              </span>
                             ) : (
                               <span className="text-rose-400 font-extrabold font-mono text-xs sm:text-sm">
                                 {formatPKR(remaining)}
@@ -2183,7 +2439,7 @@ export default function AdminEventsBudgetPage() {
                           </td>
 
                           {/* 8. Expected Profit (Total Deal - Spent) */}
-                          <td className="px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold text-accent-gold">
+                          <td className={`px-3 py-4 text-right whitespace-nowrap font-mono text-xs sm:text-sm font-extrabold ${expectedProfit >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
                             {formatPKR(expectedProfit)}
                           </td>
 
@@ -2311,7 +2567,7 @@ export default function AdminEventsBudgetPage() {
               <div className="flex-1">
                 <span className="text-[10px] uppercase font-bold text-rose-400 block tracking-wider">Remaining Due</span>
                 <span className="text-sm font-mono font-bold text-rose-400">
-                  Rs {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))).toLocaleString()}
+                  {formatPKR(Math.max(0, Number(activeEventForPayment.total_amount || 0) - Number(activeEventForPayment.paid_amount || 0)))}
                 </span>
               </div>
             </div>
@@ -2353,13 +2609,13 @@ export default function AdminEventsBudgetPage() {
                     <label className="text-xs font-bold uppercase tracking-wider text-text-muted">
                       Payment Amount (Rs) <span className="text-rose-400">*</span>
                     </label>
-                    {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))) > 0 && (
+                    {Math.max(0, Number(activeEventForPayment.total_amount || 0) - Number(activeEventForPayment.paid_amount || 0)) > 0 && (
                       <button
                         type="button"
-                        onClick={() => setPaymentAmount(String(Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount)))))}
+                        onClick={() => setPaymentAmount(String(Math.max(0, Number(activeEventForPayment.total_amount || 0) - Number(activeEventForPayment.paid_amount || 0))))}
                         className="text-xs text-accent-gold hover:underline font-bold cursor-pointer"
                       >
-                        Fill Remaining (Rs {Math.max(0, Number(activeEventForPayment.remaining_amount ?? (activeEventForPayment.total_amount - activeEventForPayment.paid_amount))).toLocaleString()})
+                        Fill Remaining ({formatPKR(Math.max(0, Number(activeEventForPayment.total_amount || 0) - Number(activeEventForPayment.paid_amount || 0)))})
                       </button>
                     )}
                   </div>
@@ -2496,11 +2752,11 @@ export default function AdminEventsBudgetPage() {
 
                 {/* Live Profit Preview */}
                 {(() => {
-                  const deal = Number(activeEventForPayment.total_amount || 0);
-                  const paid = Number(activeEventForPayment.paid_amount || 0);
-                  const spent = Number(spendingAmount || 0);
+                  const deal = Math.max(0, Number(activeEventForPayment.total_amount || 0));
+                  const paid = Math.max(0, Number(activeEventForPayment.paid_amount || 0));
+                  const spent = Math.max(0, Number(spendingAmount || 0));
                   const cashNet = paid - spent;
-                  const expectedNet = Math.max(0, deal - spent);
+                  const expectedNet = deal - spent;
                   return (
                     <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#181818] border border-white/10">
                       <div>
@@ -2508,14 +2764,14 @@ export default function AdminEventsBudgetPage() {
                           Net Profit (In Hand)
                         </span>
                         <span className={`text-xs sm:text-sm font-mono font-bold ${cashNet >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
-                          {cashNet >= 0 ? formatPKR(cashNet) : `-Rs ${Math.abs(cashNet).toLocaleString("en-PK")}`}
+                          {formatPKR(cashNet)}
                         </span>
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] text-accent-gold block uppercase font-bold tracking-wider">
                           Expected Profit
                         </span>
-                        <span className="text-xs sm:text-sm font-mono font-bold text-accent-gold">
+                        <span className={`text-xs sm:text-sm font-mono font-bold ${expectedNet >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
                           {formatPKR(expectedNet)}
                         </span>
                       </div>
@@ -2916,20 +3172,36 @@ export default function AdminEventsBudgetPage() {
 
                 {/* Inline Balance Summary & Quick Presets (No nested box) */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="flex items-center gap-4 text-xs">
-                    <span className="text-text-muted">
-                      Due:{" "}
-                      <strong className="text-accent-gold font-mono">
-                        Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.paid_amount || 0)).toLocaleString()}
-                      </strong>
-                    </span>
-                    <span className="text-text-muted">
-                      Net:{" "}
-                      <strong className="text-emerald-400 font-mono">
-                        Rs {Math.max(0, Number(newEventData.total_amount || 0) - Number(newEventData.total_spending || 0)).toLocaleString()}
-                      </strong>
-                    </span>
-                  </div>
+                  {(() => {
+                    const formTotal = Math.max(0, Number(newEventData.total_amount || 0));
+                    const formPaid = Math.max(0, Number(newEventData.paid_amount || 0));
+                    const formSpent = Math.max(0, Number(newEventData.total_spending || 0));
+                    const formDue = Math.max(0, formTotal - formPaid);
+                    const formNet = formPaid - formSpent;
+                    const formExpected = formTotal - formSpent;
+                    return (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                        <span className="text-text-muted">
+                          Due:{" "}
+                          <strong className="text-rose-400 font-mono">
+                            {formatPKR(formDue)}
+                          </strong>
+                        </span>
+                        <span className="text-text-muted">
+                          Net:{" "}
+                          <strong className={`font-mono ${formNet >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                            {formatPKR(formNet)}
+                          </strong>
+                        </span>
+                        <span className="text-text-muted">
+                          Expected:{" "}
+                          <strong className={`font-mono ${formExpected >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
+                            {formatPKR(formExpected)}
+                          </strong>
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   <div className="flex items-center gap-1.5">
                     <button
@@ -3088,7 +3360,7 @@ export default function AdminEventsBudgetPage() {
                 <div className="bg-[#121212] p-2.5 rounded-lg border border-amber-500/20 bg-amber-950/10">
                   <span className="text-[10px] text-amber-400 block uppercase font-bold tracking-wider">Balance</span>
                   <span className="text-xs font-mono font-bold text-amber-300">
-                    Rs {Math.max(0, Number(activeEventForHistory.remaining_amount ?? (activeEventForHistory.total_amount - activeEventForHistory.paid_amount))).toLocaleString()}
+                    {formatPKR(Math.max(0, Number(activeEventForHistory.total_amount || 0) - Number(activeEventForHistory.paid_amount || 0)))}
                   </span>
                 </div>
               </div>
@@ -3137,7 +3409,7 @@ export default function AdminEventsBudgetPage() {
 
             {/* Actions Footer */}
             <div className="flex items-center justify-between pt-3 border-t border-white/10">
-              {Math.max(0, Number(activeEventForHistory.remaining_amount ?? (activeEventForHistory.total_amount - activeEventForHistory.paid_amount))) > 0 ? (
+              {Math.max(0, Number(activeEventForHistory.total_amount || 0) - Number(activeEventForHistory.paid_amount || 0)) > 0 ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -3442,9 +3714,9 @@ export default function AdminEventsBudgetPage() {
       {/* ========================================================================= */}
       {completeDetailsModalOpen && activeEventForCompleteDetails && (() => {
         const ev = activeEventForCompleteDetails;
-        const total = Number(ev.total_amount || 0);
-        const paid = Number(ev.paid_amount || 0);
-        const remaining = Math.max(0, Number(ev.remaining_amount ?? (total - paid)));
+        const total = Math.max(0, Number(ev.total_amount || 0));
+        const paid = Math.max(0, Number(ev.paid_amount || 0));
+        const remaining = Math.max(0, total - paid);
         const isFullyPaid = remaining <= 0 && total > 0;
 
         const programs = parseEventPrograms(ev);
@@ -3608,7 +3880,7 @@ export default function AdminEventsBudgetPage() {
                   {(() => {
                     const eventSpent = getEventSpending(ev);
                     const netProfit = paid - eventSpent;
-                    const expectedProfit = Math.max(0, total - eventSpent);
+                    const expectedProfit = total - eventSpent;
                     return (
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-center">
                         <div className="bg-[#1a1a1a] p-2.5 rounded-lg border border-white/10">
@@ -3638,12 +3910,12 @@ export default function AdminEventsBudgetPage() {
                         <div className={`p-2.5 rounded-lg border ${netProfit >= 0 ? "bg-emerald-950/20 border-emerald-500/30" : "bg-rose-950/20 border-rose-500/30"}`}>
                           <span className={`text-[10px] block uppercase font-bold ${netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>Net Profit</span>
                           <span className={`text-xs font-mono font-bold ${netProfit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>
-                            {netProfit >= 0 ? formatPKR(netProfit) : `-Rs ${Math.abs(netProfit).toLocaleString("en-PK")}`}
+                            {formatPKR(netProfit)}
                           </span>
                         </div>
-                        <div className="bg-accent-gold/10 p-2.5 rounded-lg border border-accent-gold/30">
-                          <span className="text-[10px] text-accent-gold block uppercase font-bold">Expected Profit</span>
-                          <span className="text-xs font-mono font-bold text-accent-gold">
+                        <div className={`p-2.5 rounded-lg border ${expectedProfit >= 0 ? "bg-accent-gold/10 border-accent-gold/30" : "bg-rose-950/20 border-rose-500/30"}`}>
+                          <span className={`text-[10px] block uppercase font-bold ${expectedProfit >= 0 ? "text-accent-gold" : "text-rose-400"}`}>Expected Profit</span>
+                          <span className={`text-xs font-mono font-bold ${expectedProfit >= 0 ? "text-accent-gold" : "text-rose-300"}`}>
                             {formatPKR(expectedProfit)}
                           </span>
                         </div>
@@ -3830,24 +4102,29 @@ export default function AdminEventsBudgetPage() {
                 </p>
               </div>
 
-              {/* Live Net Revenue Preview */}
+              {/* Live Profit Preview (Consistent with Table & Pay Modal) */}
               {(() => {
-                const deal = Number(activeEventForSpending.total_amount || 0);
-                const spent = Number(spendingAmount || 0);
-                const net = deal - spent;
+                const deal = Math.max(0, Number(activeEventForSpending.total_amount || 0));
+                const paid = Math.max(0, Number(activeEventForSpending.paid_amount || 0));
+                const spent = Math.max(0, Number(spendingAmount || 0));
+                const cashNet = paid - spent;
+                const expectedNet = deal - spent;
                 return (
-                  <div className="p-3 rounded-xl bg-accent-gold/5 border border-accent-gold/20 flex items-center justify-between">
+                  <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#181818] border border-white/10">
                     <div>
-                      <span className="text-[10px] text-accent-gold block uppercase font-bold tracking-wider">
-                        Real Net Revenue (Profit)
+                      <span className="text-[10px] text-emerald-400 block uppercase font-bold tracking-wider">
+                        Net Profit (In Hand)
                       </span>
-                      <span className="text-[11px] text-text-muted">
-                        Deal ({formatPKR(deal)}) - Spending ({formatPKR(spent)})
+                      <span className={`text-xs sm:text-sm font-mono font-bold ${cashNet >= 0 ? "text-emerald-300" : "text-rose-400"}`}>
+                        {formatPKR(cashNet)}
                       </span>
                     </div>
                     <div className="text-right">
-                      <span className="text-sm font-mono font-bold text-accent-gold block">
-                        {formatPKR(net)}
+                      <span className="text-[10px] text-accent-gold block uppercase font-bold tracking-wider">
+                        Expected Profit
+                      </span>
+                      <span className={`text-xs sm:text-sm font-mono font-bold ${expectedNet >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
+                        {formatPKR(expectedNet)}
                       </span>
                     </div>
                   </div>
@@ -3991,6 +4268,215 @@ export default function AdminEventsBudgetPage() {
                 >
                   Close
                 </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========================================================================= */}
+      {/* MODAL 7: MONTHLY PAGE MANAGEMENT SPENDING */}
+      {/* ========================================================================= */}
+      {pageExpenseModalOpen && (() => {
+        const sortedExpenseList = Object.values(pageExpenses || {})
+          .filter((item) => item && /^\d{4}-\d{2}$/.test(item.month))
+          .sort((a, b) => b.month.localeCompare(a.month));
+        const totalAllMonthsPageSpend = sortedExpenseList.reduce(
+          (sum, item) => sum + Math.max(0, Number(item.amount || 0)),
+          0
+        );
+
+        const monthBookings = events.filter((ev) => {
+          if (!ev.event_date) return false;
+          const d = new Date(ev.event_date + (ev.event_date.includes("T") ? "" : "T00:00:00"));
+          if (isNaN(d.getTime())) return false;
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+          return key === pageExpenseMonth;
+        });
+        const monthPaid = monthBookings.reduce((sum, ev) => sum + Math.max(0, Number(ev.paid_amount || 0)), 0);
+        const monthTeamSpent = monthBookings.reduce((sum, ev) => sum + getEventSpending(ev), 0);
+        const draftPageSpend = Math.max(0, Number(pageExpenseAmount || 0));
+        const previewMonthNet = monthPaid - monthTeamSpent - draftPageSpend;
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setPageExpenseModalOpen(false);
+            }}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[88vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 shrink-0">
+                <div>
+                  <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-violet-400" />
+                    <span>Page Management Spend</span>
+                  </h3>
+                  <p className="text-[11px] text-text-muted mt-0.5">
+                    Monthly ads, social media &amp; page costs (deducted from Net Profit)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPageExpenseModalOpen(false)}
+                  className="p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Scrollable Body */}
+              <div className="px-5 py-4 space-y-5 overflow-y-auto flex-1 min-h-0">
+                <form onSubmit={handleSavePageExpense} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                        Month
+                      </label>
+                      <input
+                        type="month"
+                        required
+                        value={pageExpenseMonth}
+                        onChange={(e) => handleChangePageExpenseMonth(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-violet-400 focus:outline-none text-xs text-white font-mono cursor-pointer [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:filter [&::-webkit-calendar-picker-indicator]:invert"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                        Amount Spent (Rs)
+                      </label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-violet-400 font-mono">
+                          Rs
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="100"
+                          placeholder="0"
+                          value={pageExpenseAmount}
+                          onChange={(e) => setPageExpenseAmount(e.target.value)}
+                          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-violet-400 focus:outline-none text-sm text-white font-mono font-bold placeholder:text-white/20"
+                          autoFocus
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-text-muted mb-1.5">
+                      Notes <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={pageExpenseNote}
+                      onChange={(e) => setPageExpenseNote(e.target.value)}
+                      placeholder="e.g. Meta Ads, Page Manager, Reel Boosts"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-violet-400 focus:outline-none text-xs text-white placeholder:text-text-muted/50"
+                    />
+                  </div>
+
+                  {/* Live Month Net Profit Impact Preview */}
+                  <div className="p-3 rounded-xl bg-[#181818] border border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] text-text-muted">
+                      <span>{formatMonthName(pageExpenseMonth)} Cash − Team</span>
+                      <span className="font-mono text-white font-semibold">
+                        {formatPKR(monthPaid - monthTeamSpent)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-violet-300">
+                      <span>Page Management Spend</span>
+                      <span className="font-mono font-bold">
+                        - {formatPKR(draftPageSpend)}
+                      </span>
+                    </div>
+                    <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-xs font-bold">
+                      <span className="text-white">Month Net Profit</span>
+                      <span className={`font-mono ${previewMonthNet >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        {formatPKR(previewMonthNet)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPageExpenseModalOpen(false)}
+                      className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submittingPageExpense}
+                      className="px-5 py-2 rounded-xl bg-accent-gold text-bg-primary font-extrabold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all shadow-md disabled:opacity-50 cursor-pointer"
+                    >
+                      {submittingPageExpense ? "Saving..." : "Save Spend"}
+                    </button>
+                  </div>
+                </form>
+
+                {/* Monthly History List */}
+                <div className="pt-4 border-t border-white/10 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                      Monthly History ({sortedExpenseList.length})
+                    </span>
+                    <span className="text-xs font-mono font-bold text-violet-300">
+                      Total: {formatPKR(totalAllMonthsPageSpend)}
+                    </span>
+                  </div>
+
+                  {sortedExpenseList.length === 0 ? (
+                    <p className="text-xs text-text-muted italic py-2">
+                      No monthly page management expenses logged yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-white/5 max-h-44 overflow-y-auto pr-1">
+                      {sortedExpenseList.map((item) => (
+                        <div
+                          key={item.month}
+                          className="py-2.5 flex items-center justify-between gap-2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleChangePageExpenseMonth(item.month)}
+                            className="min-w-0 text-left flex-1 cursor-pointer group"
+                            title="Click to edit this month"
+                          >
+                            <div className="text-xs font-bold text-white group-hover:text-violet-300 transition-colors">
+                              {formatMonthName(item.month)}
+                            </div>
+                            {item.note && (
+                              <div className="text-[10.5px] text-text-muted truncate">
+                                {item.note}
+                              </div>
+                            )}
+                          </button>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-xs font-mono font-extrabold text-violet-300">
+                              {formatPKR(item.amount)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePageExpense(item.month)}
+                              className="p-1.5 rounded-lg bg-rose-950/20 border border-rose-500/20 text-rose-400 hover:bg-rose-900/40 transition-all cursor-pointer"
+                              title="Delete month record"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>

@@ -67,8 +67,20 @@ export async function PATCH(req, { params }) {
     if (body.notes !== undefined) updatePayload.notes = body.notes;
 
     if (body.total_amount !== undefined || body.paid_amount !== undefined) {
-      const total = Number(body.total_amount ?? 0);
-      const paid = Number(body.paid_amount ?? 0);
+      let existingTotal = 0;
+      let existingPaid = 0;
+      if (body.total_amount === undefined || body.paid_amount === undefined) {
+        const { data: existing } = await supabase
+          .from("event_bookings")
+          .select("total_amount, paid_amount")
+          .eq("id", id)
+          .maybeSingle();
+        existingTotal = Number(existing?.total_amount ?? 0);
+        existingPaid = Number(existing?.paid_amount ?? 0);
+      }
+
+      const total = Math.max(0, Number(body.total_amount ?? existingTotal));
+      const paid = Math.max(0, Number(body.paid_amount ?? existingPaid));
       updatePayload.total_amount = total;
       updatePayload.paid_amount = paid;
       updatePayload.remaining_amount = Math.max(0, total - paid);

@@ -72,10 +72,11 @@ export async function POST(req, { params }) {
     }
 
     // 3. Recalculate event totals
-    const newPaid = Number(event.paid_amount || 0) + amount;
-    const newRemaining = Math.max(0, Number(event.total_amount || 0) - newPaid);
+    const eventTotal = Math.max(0, Number(event.total_amount || 0));
+    const newPaid = Math.max(0, Number(event.paid_amount || 0)) + amount;
+    const newRemaining = Math.max(0, eventTotal - newPaid);
     let newStatus = "PARTIALLY PAID";
-    if (newRemaining <= 0) {
+    if (newRemaining <= 0 && eventTotal > 0) {
       newStatus = "FULLY PAID";
     }
 

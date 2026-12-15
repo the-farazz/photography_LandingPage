@@ -592,7 +592,7 @@ export default function AdminAnalyticsPage() {
   const totalLeadsCount = Object.keys(leadsMap).length;
   const conversionRate =
     totalHumanVisitors > 0
-      ? ((totalLeadsCount / totalHumanVisitors) * 100).toFixed(1)
+      ? Math.min(100, (totalLeadsCount / totalHumanVisitors) * 100).toFixed(1)
       : "0";
 
   // Top Countries (Real geolocated visitors only)

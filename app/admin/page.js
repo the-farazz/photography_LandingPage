@@ -37,6 +37,11 @@ import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 
 export default function AdminInvoicePage() {
+  const toLocalDateStr = (d) => {
+    const dt = d instanceof Date ? d : new Date();
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  };
+
   const formatDateDisplay = (dateStr) => {
     if (!dateStr) return "";
     try {
@@ -180,7 +185,7 @@ export default function AdminInvoicePage() {
       ...prev,
       clientId: generateRandomClientId(),
       invoiceNo: generateRandomInvoiceNo(),
-      rawDate: now.toISOString().split("T")[0],
+      rawDate: toLocalDateStr(now),
       invoiceDate: formatDateToLong(now),
     }));
   }, []);
@@ -211,7 +216,8 @@ export default function AdminInvoicePage() {
     if (lastDate) {
       const d = new Date(lastDate + (lastDate.includes("T") ? "" : "T00:00:00"));
       if (!isNaN(d.getTime())) {
-        nextDateStr = new Date(d.getTime() + 86400000).toISOString().split("T")[0];
+        d.setDate(d.getDate() + 1);
+        nextDateStr = toLocalDateStr(d);
       }
     }
     const nextPrograms = [
@@ -263,20 +269,25 @@ export default function AdminInvoicePage() {
   };
 
   const handleStatusChange = (newStatus) => {
-    let newPaid = formData.paidAmount;
-    if (newStatus === "UNPAID") {
+    const total = Math.max(0, Number(formData.totalAmount || 0));
+    let newPaid = Math.max(0, Number(formData.paidAmount || 0));
+    let resolvedStatus = newStatus;
+    if (newStatus === "UNPAID" || total <= 0) {
       newPaid = 0;
+      resolvedStatus = "UNPAID";
     } else if (newStatus === "PAID") {
-      newPaid = formData.totalAmount;
+      newPaid = total;
+      resolvedStatus = "PAID";
     } else if (newStatus === "PARTIALLY PAID") {
-      if (newPaid <= 0 || newPaid >= formData.totalAmount) {
-        newPaid = Math.round(formData.totalAmount / 2);
+      if (newPaid <= 0 || newPaid >= total) {
+        newPaid = Math.round(total / 2);
       }
+      resolvedStatus = newPaid <= 0 ? "UNPAID" : newPaid >= total ? "PAID" : "PARTIALLY PAID";
     }
 
     setFormData((prev) => ({
       ...prev,
-      status: newStatus,
+      status: resolvedStatus,
       paidAmount: newPaid,
     }));
   };
@@ -346,7 +357,7 @@ export default function AdminInvoicePage() {
       clientName: "",
       clientId: generateRandomClientId(),
       invoiceNo: generateRandomInvoiceNo(),
-      rawDate: now.toISOString().split("T")[0],
+      rawDate: toLocalDateStr(now),
       invoiceDate: formatDateToLong(now),
       dueDate: "Upon Receipt",
       serviceName: "Photography & Videography Services",
@@ -1112,13 +1123,7 @@ FS Visuals Karachi | +92 327 3129464`;
               <div className="grid grid-cols-3 gap-2 pt-2.5 border-t border-white/5">
                 <button
                   type="button"
-                  onClick={() =>
-                    setFormData({
-                      ...formData,
-                      paidAmount: 0,
-                      status: "UNPAID",
-                    })
-                  }
+                  onClick={() => handleStatusChange("UNPAID")}
                   className={`text-center text-[11px] font-bold py-2 px-2 rounded-xl border transition-all cursor-pointer ${
                     formData.status === "UNPAID"
                       ? "bg-rose-500/20 border-rose-500/50 text-rose-300 shadow-sm"
@@ -1129,13 +1134,10 @@ FS Visuals Karachi | +92 327 3129464`;
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setFormData({
-                      ...formData,
-                      paidAmount: Math.round(formData.totalAmount / 2),
-                      status: "PARTIALLY PAID",
-                    })
-                  }
+                  onClick={() => {
+                    const half = Math.round(Math.max(0, Number(formData.totalAmount || 0)) / 2);
+                    handlePaidAmountChange(half);
+                  }}
                   className={`text-center text-[11px] font-bold py-2 px-2 rounded-xl border transition-all cursor-pointer ${
                     formData.status === "PARTIALLY PAID"
                       ? "bg-amber-500/20 border-amber-500/50 text-amber-300 shadow-sm"
@@ -1146,13 +1148,7 @@ FS Visuals Karachi | +92 327 3129464`;
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    setFormData({
-                      ...formData,
-                      paidAmount: formData.totalAmount,
-                      status: "PAID",
-                    })
-                  }
+                  onClick={() => handleStatusChange("PAID")}
                   className={`text-center text-[11px] font-bold py-2 px-2 rounded-xl border transition-all cursor-pointer ${
                     formData.status === "PAID"
                       ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300 shadow-sm"

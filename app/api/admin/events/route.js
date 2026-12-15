@@ -48,7 +48,14 @@ export async function GET() {
       return NextResponse.json({ success: false, error: error.message, events: [] }, { status: 200 });
     }
 
-    return NextResponse.json({ success: true, events: events || [] });
+    const realEvents = (events || []).filter(
+      (ev) =>
+        ev.status !== "SYSTEM_EXPENSE" &&
+        !String(ev.invoice_no || "").startsWith("__PAGE_EXPENSE__") &&
+        ev.client_name !== "__SYSTEM_PAGE_EXPENSE__"
+    );
+
+    return NextResponse.json({ success: true, events: realEvents });
   } catch (err) {
     return NextResponse.json({ success: false, error: err.message, events: [] }, { status: 200 });
   }
@@ -60,7 +67,10 @@ export async function DELETE() {
     const supabase = getSupabase();
     // Delete payments first due to foreign key
     await supabase.from("event_payments").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-    const { error } = await supabase.from("event_bookings").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+    const { error } = await supabase
+      .from("event_bookings")
+      .delete()
+      .neq("status", "SYSTEM_EXPENSE");
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
