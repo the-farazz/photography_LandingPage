@@ -107,6 +107,9 @@ export default function AdminEventsBudgetPage() {
   const [pageExpenseNote, setPageExpenseNote] = useState("");
   const [submittingPageExpense, setSubmittingPageExpense] = useState(false);
 
+  // Out of Pocket Breakdown Modal state
+  const [outOfPocketModalOpen, setOutOfPocketModalOpen] = useState(false);
+
   // New Event Modal state
   const [newEventModalOpen, setNewEventModalOpen] = useState(false);
   const [submittingNewEvent, setSubmittingNewEvent] = useState(false);
@@ -670,7 +673,8 @@ export default function AdminEventsBudgetPage() {
       shootDetailsModalOpen ||
       completeDetailsModalOpen ||
       spendingModalOpen ||
-      pageExpenseModalOpen;
+      pageExpenseModalOpen ||
+      outOfPocketModalOpen;
 
     if (isAnyModalOpen) {
       const scrollY = window.scrollY;
@@ -709,6 +713,7 @@ export default function AdminEventsBudgetPage() {
     completeDetailsModalOpen,
     spendingModalOpen,
     pageExpenseModalOpen,
+    outOfPocketModalOpen,
   ]);
 
   // Filter out any fake demo/auto-generated events & internal system expense records
@@ -1409,6 +1414,8 @@ export default function AdminEventsBudgetPage() {
     let totalPaid = 0;
     let totalRemaining = 0;
     let totalSpending = 0;
+    let outOfPocketTotal = 0;
+    const outOfPocketEvents = [];
     let fullyPaidCount = 0;
     let partialCount = 0;
     let unpaidCount = 0;
@@ -1418,16 +1425,29 @@ export default function AdminEventsBudgetPage() {
       const p = Math.max(0, Number(ev.paid_amount || 0));
       const r = Math.max(0, t - p);
       const s = getEventSpending(ev);
+      const oop = Math.max(0, s - p);
 
       totalDealValue += t;
       totalPaid += p;
       totalRemaining += r;
       totalSpending += s;
+      if (oop > 0) {
+        outOfPocketTotal += oop;
+        outOfPocketEvents.push({
+          ev,
+          total: t,
+          paid: p,
+          spent: s,
+          outOfPocket: oop,
+        });
+      }
 
       if (t > 0 && r <= 0) fullyPaidCount++;
       else if (p > 0) partialCount++;
       else unpaidCount++;
     });
+
+    outOfPocketEvents.sort((a, b) => b.outOfPocket - a.outOfPocket);
 
     const pageManagementSpend =
       selectedMonth === "ALL"
@@ -1452,6 +1472,8 @@ export default function AdminEventsBudgetPage() {
       totalPaid,
       totalRemaining,
       totalSpending,
+      outOfPocketTotal,
+      outOfPocketEvents,
       pageManagementSpend,
       pageExpenseMonthsCount,
       netProfit,
@@ -1695,7 +1717,7 @@ export default function AdminEventsBudgetPage() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
           {/* Card 1: Total Bookings */}
           <div className="min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 border border-white/10 relative shadow-lg flex flex-col justify-center">
             <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-text-muted block mb-1.5 sm:mb-2">
@@ -1774,7 +1796,36 @@ export default function AdminEventsBudgetPage() {
             </span>
           </button>
 
-          {/* Card 7: Net Profit (Cash in Hand = Cash Received - Team Spending - Page Management) */}
+          {/* Card 7: Out of Pocket (Money currently invested from own pocket on unpaid/underpaid shoots) */}
+          <button
+            type="button"
+            onClick={() => setOutOfPocketModalOpen(true)}
+            className={`min-w-0 text-left bg-[#121212] rounded-2xl p-4 sm:p-5 relative shadow-lg flex flex-col justify-center transition-all cursor-pointer group border ${
+              metrics.outOfPocketTotal > 0
+                ? "border-orange-500/30 hover:border-orange-400/60 hover:bg-[#191310]"
+                : "border-white/10 hover:border-white/25"
+            }`}
+            title="Click to see which clients have your pocket money stuck in team spending"
+          >
+            <div className="flex items-center justify-between gap-1.5 mb-1.5 sm:mb-2">
+              <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider truncate ${metrics.outOfPocketTotal > 0 ? "text-orange-400" : "text-text-muted"}`}>
+                Out of Pocket
+              </span>
+              {metrics.outOfPocketEvents.length > 0 && (
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-orange-500/15 border border-orange-500/30 text-[9px] font-bold text-orange-300 shrink-0">
+                  {metrics.outOfPocketEvents.length} {metrics.outOfPocketEvents.length === 1 ? "client" : "clients"}
+                </span>
+              )}
+            </div>
+            <div className={`text-lg sm:text-xl lg:text-2xl font-extrabold font-mono truncate ${metrics.outOfPocketTotal > 0 ? "text-orange-300" : "text-emerald-400"}`}>
+              {formatPKR(metrics.outOfPocketTotal)}
+            </div>
+            <span className="text-[10px] text-text-muted mt-1 truncate block">
+              {metrics.outOfPocketTotal > 0 ? "Tap to view breakdown" : "All shoots covered"}
+            </span>
+          </button>
+
+          {/* Card 8: Net Profit (Cash in Hand = Cash Received - Team Spending - Page Management) */}
           <div className={`min-w-0 bg-[#121212] rounded-2xl p-4 sm:p-5 relative shadow-lg flex flex-col justify-center border ${metrics.netProfit >= 0 ? "border-emerald-500/30" : "border-rose-500/30"}`}>
             <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block mb-1.5 sm:mb-2 ${metrics.netProfit >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
               Net Profit
@@ -1789,8 +1840,8 @@ export default function AdminEventsBudgetPage() {
             )}
           </div>
 
-          {/* Card 8: Expected Profit (Total Deal - Team Spending - Page Management) */}
-          <div className={`min-w-0 bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 relative shadow-xl flex flex-col justify-center border ${metrics.expectedProfit >= 0 ? "border-accent-gold/40" : "border-rose-500/40"}`}>
+          {/* Card 9: Expected Profit (Total Deal - Team Spending - Page Management) */}
+          <div className={`min-w-0 col-span-2 sm:col-span-1 bg-gradient-to-br from-[#18150c] to-[#121212] rounded-2xl p-4 sm:p-5 relative shadow-xl flex flex-col justify-center border ${metrics.expectedProfit >= 0 ? "border-accent-gold/40" : "border-rose-500/40"}`}>
             <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block mb-1.5 sm:mb-2 ${metrics.expectedProfit >= 0 ? "text-accent-gold" : "text-rose-400"}`}>
               Expected Profit
             </span>
@@ -4773,6 +4824,106 @@ export default function AdminEventsBudgetPage() {
           </div>
         );
       })()}
+
+      {/* ========================================================================= */}
+      {/* MODAL 8: OUT OF POCKET BREAKDOWN (Shoots funded from own pocket / profit) */}
+      {/* ========================================================================= */}
+      {outOfPocketModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOutOfPocketModalOpen(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-white/10 px-5 py-4 shrink-0">
+              <div>
+                <h3 className="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-orange-400" />
+                  <span>Out of Pocket</span>
+                </h3>
+                <p className="text-[11px] text-text-muted mt-0.5">
+                  Team spending paid from your pocket before client paid
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOutOfPocketModalOpen(false)}
+                className="p-1.5 rounded-lg text-text-muted hover:text-white hover:bg-white/5 transition-all cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-5 py-4 overflow-y-auto flex-1 min-h-0 space-y-3">
+              <div className="p-3 rounded-xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-orange-300">
+                  Total From Pocket
+                </span>
+                <span className="text-base font-mono font-extrabold text-orange-300">
+                  {formatPKR(metrics.outOfPocketTotal)}
+                </span>
+              </div>
+
+              {metrics.outOfPocketEvents.length === 0 ? (
+                <div className="py-8 text-center space-y-1">
+                  <CheckCircle2 className="w-7 h-7 text-emerald-400 mx-auto" />
+                  <p className="text-xs font-semibold text-white">No pocket money stuck!</p>
+                  <p className="text-[11px] text-text-muted">
+                    Every shoot&apos;s team spending is covered by client payments.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-white/10">
+                  {metrics.outOfPocketEvents.map(({ ev, paid, spent, outOfPocket }) => (
+                    <div key={ev.id} className="py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-white truncate">
+                          {ev.client_name}
+                        </div>
+                        <div className="text-[11px] text-text-muted font-mono mt-0.5">
+                          Paid {formatPKR(paid)} · Spent {formatPKR(spent)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-mono font-extrabold text-orange-300">
+                          {formatPKR(outOfPocket)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOutOfPocketModalOpen(false);
+                            handleOpenPaymentModal(ev);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-accent-gold/15 text-accent-gold border border-accent-gold/30 hover:bg-accent-gold hover:text-bg-primary font-bold text-[11px] uppercase transition-all cursor-pointer"
+                        >
+                          + Pay
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-5 py-3 border-t border-white/10 flex items-center justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setOutOfPocketModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white hover:bg-white/10 transition-all cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
