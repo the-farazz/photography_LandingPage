@@ -1069,7 +1069,7 @@ FS Visuals Karachi | +92 327 3129464`;
                 <input
                   type="number"
                   min="0"
-                  step="500"
+                  step="1"
                   value={formData.totalAmount}
                   onChange={(e) => handleTotalAmountChange(e.target.value)}
                   className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none font-mono font-bold transition-all"
@@ -1083,7 +1083,7 @@ FS Visuals Karachi | +92 327 3129464`;
                 <input
                   type="number"
                   min="0"
-                  step="500"
+                  step="1"
                   value={formData.paidAmount}
                   onChange={(e) => handlePaidAmountChange(e.target.value)}
                   className="w-full bg-[#161616] border border-white/10 rounded-xl px-4 py-2.5 text-xs text-text-primary focus:border-accent-gold/50 focus:outline-none font-mono font-bold transition-all"

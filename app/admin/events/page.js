@@ -90,6 +90,7 @@ export default function AdminEventsBudgetPage() {
     "Cinematographer",
     "Drone Operator",
     "Editor",
+    "Camera Rent",
     "Other",
   ];
   const [spendingModalOpen, setSpendingModalOpen] = useState(false);
@@ -2835,7 +2836,7 @@ export default function AdminEventsBudgetPage() {
                               <input
                                 type="number"
                                 min="1"
-                                step="100"
+                                step="1"
                                 placeholder="0"
                                 value={spendingAmount}
                                 onChange={(e) => setSpendingAmount(e.target.value)}
@@ -4331,7 +4332,7 @@ export default function AdminEventsBudgetPage() {
                             <input
                               type="number"
                               min="1"
-                              step="100"
+                              step="1"
                               placeholder="0"
                               value={spendingAmount}
                               onChange={(e) => setSpendingAmount(e.target.value)}
@@ -4647,7 +4648,7 @@ export default function AdminEventsBudgetPage() {
                         <input
                           type="number"
                           min="0"
-                          step="100"
+                          step="1"
                           placeholder="0"
                           value={pageExpenseAmount}
                           onChange={(e) => setPageExpenseAmount(e.target.value)}
