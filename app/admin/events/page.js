@@ -924,6 +924,17 @@ export default function AdminEventsBudgetPage() {
       return;
     }
 
+    const currTotal = Math.max(0, Number(activeEventForPayment.total_amount || 0));
+    const currPaid = Math.max(0, Number(activeEventForPayment.paid_amount || 0));
+    const currRemaining = Math.max(0, currTotal - currPaid);
+    if (currTotal > 0 && amount > currRemaining) {
+      const msg =
+        currRemaining <= 0
+          ? `${activeEventForPayment.client_name} is already Fully Paid (${formatPKR(currTotal)}). Are you sure you want to record an extra client payment of ${formatPKR(amount)}? (Use the "Team Spending" tab for crew payouts.)`
+          : `Payment of ${formatPKR(amount)} exceeds remaining due (${formatPKR(currRemaining)}). Still record this payment?`;
+      if (!confirm(msg)) return;
+    }
+
     setSubmittingPayment(true);
 
     try {
@@ -1087,6 +1098,10 @@ export default function AdminEventsBudgetPage() {
         });
 
         const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.success === false) {
+          showToast(data.error || "Failed to update event. Please try again.", "error");
+          return;
+        }
         const remaining = Math.max(0, total - paid);
         const status = paid <= 0 ? "UNPAID" : remaining <= 0 && total > 0 ? "FULLY PAID" : "PARTIALLY PAID";
 
@@ -1449,13 +1464,17 @@ export default function AdminEventsBudgetPage() {
 
     outOfPocketEvents.sort((a, b) => b.outOfPocket - a.outOfPocket);
 
-    const pageManagementSpend =
+    const isSubsetFiltered = Boolean(searchQuery.trim()) || statusFilter !== "ALL";
+    const rawPageManagementSpend =
       selectedMonth === "ALL"
         ? Object.values(pageExpenses || {}).reduce(
             (sum, item) => sum + Math.max(0, Number(item?.amount || 0)),
             0
           )
         : Math.max(0, Number(pageExpenses?.[selectedMonth]?.amount || 0));
+
+    // Only deduct global/monthly Page Management overhead when viewing full month or all months (not a single searched client or status subset)
+    const pageManagementSpend = isSubsetFiltered ? 0 : rawPageManagementSpend;
 
     const pageExpenseMonthsCount = Object.values(pageExpenses || {}).filter(
       (item) => Number(item?.amount || 0) > 0
@@ -1475,6 +1494,8 @@ export default function AdminEventsBudgetPage() {
       outOfPocketTotal,
       outOfPocketEvents,
       pageManagementSpend,
+      rawPageManagementSpend,
+      isSubsetFiltered,
       pageExpenseMonthsCount,
       netProfit,
       expectedProfit,
@@ -1485,7 +1506,7 @@ export default function AdminEventsBudgetPage() {
       partialCount,
       unpaidCount,
     };
-  }, [filteredEvents, pageExpenses, selectedMonth]);
+  }, [filteredEvents, pageExpenses, selectedMonth, searchQuery, statusFilter]);
 
   const formatPKR = (amount) => {
     const n = Number(amount || 0);
@@ -1788,7 +1809,9 @@ export default function AdminEventsBudgetPage() {
               {formatPKR(metrics.pageManagementSpend)}
             </div>
             <span className="text-[10px] text-text-muted mt-1 truncate block">
-              {selectedMonth !== "ALL"
+              {metrics.isSubsetFiltered
+                ? "Full view only (filter active)"
+                : selectedMonth !== "ALL"
                 ? formatMonthName(selectedMonth)
                 : metrics.pageExpenseMonthsCount > 0
                 ? `${metrics.pageExpenseMonthsCount} ${metrics.pageExpenseMonthsCount === 1 ? "month" : "months"} logged`
@@ -3357,22 +3380,39 @@ export default function AdminEventsBudgetPage() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
-                      Team Spending <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
-                      <input
-                        type="number"
-                        min="0"
-                        value={newEventData.total_spending}
-                        onChange={(e) => setNewEventData({ ...newEventData, total_spending: e.target.value })}
-                        placeholder="0"
-                        className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs font-mono font-bold text-white placeholder:text-text-muted/40 focus:border-accent-gold/60 focus:outline-none transition-all"
-                      />
-                    </div>
-                  </div>
+                  {(() => {
+                    const editingTarget = editingEventId ? events.find((ev) => ev.id === editingEventId) : null;
+                    const hasItemizedLog = editingTarget ? parseEventSpendingLog(editingTarget).length > 0 : false;
+                    return (
+                      <div>
+                        <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted block mb-1.5">
+                          Team Spending <span className="text-text-muted/50 lowercase font-normal">(optional)</span>
+                        </label>
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-text-muted font-bold">Rs</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            readOnly={hasItemizedLog}
+                            value={newEventData.total_spending}
+                            onChange={(e) => {
+                              if (!hasItemizedLog) setNewEventData({ ...newEventData, total_spending: e.target.value });
+                            }}
+                            placeholder="0"
+                            className={`w-full pl-9 pr-3 py-2.5 rounded-lg bg-[#1c1c1c] border border-white/10 text-xs font-mono font-bold placeholder:text-text-muted/40 focus:outline-none transition-all ${
+                              hasItemizedLog ? "text-amber-300/80 cursor-not-allowed" : "text-white focus:border-accent-gold/60"
+                            }`}
+                          />
+                        </div>
+                        {hasItemizedLog && (
+                          <span className="text-[10px] text-amber-400/80 mt-1 block">
+                            Edit via &ldquo;+ Pay → Team Spending&rdquo; to keep role breakdown intact.
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* Inline Balance Summary & Quick Presets (No nested box) */}
