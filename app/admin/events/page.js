@@ -85,8 +85,16 @@ export default function AdminEventsBudgetPage() {
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
   // Spending / Team Costs Modal state
+  const TEAM_ROLES = [
+    "Photographer",
+    "Cinematographer",
+    "Drone Operator",
+    "Editor",
+    "Other",
+  ];
   const [spendingModalOpen, setSpendingModalOpen] = useState(false);
   const [activeEventForSpending, setActiveEventForSpending] = useState(null);
+  const [spendingRole, setSpendingRole] = useState("Photographer");
   const [spendingAmount, setSpendingAmount] = useState("");
   const [submittingSpending, setSubmittingSpending] = useState(false);
 
@@ -247,9 +255,67 @@ export default function AdminEventsBudgetPage() {
     ]);
   };
 
-  // Helper: Retrieve event team spending from property or structured notes
+  // Helper: Parse itemized team spending log from structured notes
+  // Format: [SPENDLOG:YYYY-MM-DD~Role~Amount;YYYY-MM-DD~Role~Amount]
+  const parseEventSpendingLog = (ev) => {
+    if (!ev) return [];
+    const notes = String(ev.notes || "");
+    if (notes.includes("[SPENDLOG:")) {
+      try {
+        const raw = notes.split("[SPENDLOG:")[1].split("]")[0].trim();
+        if (!raw) return [];
+        return raw
+          .split(";")
+          .map((chunk, idx) => {
+            const parts = chunk.split("~");
+            if (parts.length < 3) return null;
+            const date = String(parts[0] || "").trim();
+            const role = String(parts[1] || "Other").trim() || "Other";
+            const amount = Math.max(0, Number(parts[2] || 0));
+            if (isNaN(amount) || amount <= 0) return null;
+            return { id: `sp_${idx}_${date}_${role}_${amount}`, date, role, amount };
+          })
+          .filter(Boolean);
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+
+  // Helper: Build effective entries list (preserves legacy lump-sum [SPENT:X] as a single removable entry if no itemized log exists yet)
+  const getEffectiveSpendingEntries = (ev) => {
+    const itemized = parseEventSpendingLog(ev);
+    if (itemized.length > 0) return itemized;
+    const legacyTotal = getEventSpending(ev);
+    if (legacyTotal > 0) {
+      const fallbackDate = ev?.event_date ? String(ev.event_date).split("T")[0] : toLocalDateStr();
+      return [{ id: "legacy_total", date: fallbackDate, role: "Previous Total", amount: legacyTotal, isLegacy: true }];
+    }
+    return [];
+  };
+
+  // Helper: Serialize itemized spending entries into compact [SPENDLOG:...] tag (no brackets/pipes inside)
+  const serializeSpendingLog = (entries) => {
+    if (!Array.isArray(entries) || entries.length === 0) return "";
+    const parts = entries
+      .filter((item) => item && Number(item.amount) > 0)
+      .map((item) => {
+        const safeDate = String(item.date || toLocalDateStr()).replace(/[\[\]|~;]/g, "").trim();
+        const safeRole = String(item.role || "Other").replace(/[\[\]|~;]/g, "").trim() || "Other";
+        const safeAmt = Math.max(0, Number(item.amount || 0));
+        return `${safeDate}~${safeRole}~${safeAmt}`;
+      });
+    return parts.length > 0 ? `[SPENDLOG:${parts.join(";")}]` : "";
+  };
+
+  // Helper: Retrieve event team spending from itemized log, property, or structured notes
   const getEventSpending = (ev) => {
     if (!ev) return 0;
+    const itemized = parseEventSpendingLog(ev);
+    if (itemized.length > 0) {
+      return itemized.reduce((sum, item) => sum + item.amount, 0);
+    }
     if (ev.total_spending !== undefined && ev.total_spending !== null && ev.total_spending !== "") {
       const val = Number(ev.total_spending);
       if (!isNaN(val)) return Math.max(0, val);
@@ -269,83 +335,108 @@ export default function AdminEventsBudgetPage() {
     setActiveEventForSpending(ev);
     setActiveEventForPayment(ev);
     setPaymentModalTab("spending");
-    setSpendingAmount(String(getEventSpending(ev) || ""));
+    setSpendingRole("Photographer");
+    setSpendingAmount("");
     setSpendingModalOpen(true);
   };
 
-  const handleSaveSpending = async (e) => {
-    if (e && e.preventDefault) e.preventDefault();
-    const targetEvent = activeEventForSpending || activeEventForPayment;
+  const persistEventSpendingEntries = async (targetEvent, nextEntries, successMsg) => {
     if (!targetEvent) return;
-
-    const rawSpending = Number(spendingAmount || 0);
-    if (isNaN(rawSpending) || rawSpending < 0) {
-      showToast("Please enter a valid spending amount (0 or more).", "error");
-      return;
-    }
-
     setSubmittingSpending(true);
-    const newSpending = rawSpending;
     const evId = targetEvent.id;
+    const newTotal = nextEntries.reduce((sum, item) => sum + Math.max(0, Number(item.amount || 0)), 0);
 
     try {
       const oldNotes = String(targetEvent.notes || "");
-      const cleanNotes = oldNotes.replace(/\[SPENT:[^\]]+\]/g, "").trim();
-      const updatedNotes = `${cleanNotes} [SPENT:${newSpending}]`.trim();
+      const cleanNotes = oldNotes
+        .replace(/\[SPENDLOG:[^\]]*\]/gi, "")
+        .replace(/\[SPENT:[^\]]*\]/gi, "")
+        .trim();
+      const spentTag = newTotal > 0 ? `[SPENT:${newTotal}]` : "";
+      const logTag = serializeSpendingLog(nextEntries);
+      const updatedNotes = [cleanNotes, spentTag, logTag].filter(Boolean).join(" ").trim();
 
       const res = await fetch(`/api/admin/events/${evId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           notes: updatedNotes,
-          total_spending: newSpending,
+          total_spending: newTotal,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.success === false) {
-        showToast(data.error || "Failed to save spending.", "error");
-        return;
+        showToast(data.error || "Failed to save team spending.", "error");
+        return false;
       }
 
-      const updatedList = events.map((ev) => {
-        if (ev.id === evId) {
-          return {
-            ...ev,
-            total_spending: newSpending,
-            notes: updatedNotes,
-          };
-        }
-        return ev;
+      const applyUpdate = (ev) => ({
+        ...ev,
+        total_spending: newTotal,
+        notes: updatedNotes,
       });
 
+      const updatedList = events.map((ev) => (ev.id === evId ? applyUpdate(ev) : ev));
       updateLocalEvents(updatedList);
 
       if (activeEventForCompleteDetails?.id === evId) {
-        setActiveEventForCompleteDetails((prev) => ({
-          ...prev,
-          total_spending: newSpending,
-          notes: updatedNotes,
-        }));
+        setActiveEventForCompleteDetails((prev) => applyUpdate(prev));
       }
-
       if (activeEventForPayment?.id === evId) {
-        setActiveEventForPayment((prev) => ({
-          ...prev,
-          total_spending: newSpending,
-          notes: updatedNotes,
-        }));
+        setActiveEventForPayment((prev) => applyUpdate(prev));
+      }
+      if (activeEventForSpending?.id === evId) {
+        setActiveEventForSpending((prev) => applyUpdate(prev));
       }
 
-      showToast(`Spending for ${targetEvent.client_name} updated successfully!`);
-      setSpendingModalOpen(false);
-      setActiveEventForSpending(null);
-      setPaymentModalOpen(false);
-      setActiveEventForPayment(null);
+      if (successMsg) showToast(successMsg);
+      return true;
     } catch {
-      showToast("Error updating spending.", "error");
+      showToast("Error updating team spending.", "error");
+      return false;
     } finally {
       setSubmittingSpending(false);
     }
+  };
+
+  const handleAddSpendingEntry = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    const targetEvent = activeEventForSpending || activeEventForPayment;
+    if (!targetEvent) return;
+
+    const amt = Number(spendingAmount);
+    if (isNaN(amt) || amt <= 0) {
+      showToast("Please enter a valid payout amount.", "error");
+      return;
+    }
+
+    const existing = getEffectiveSpendingEntries(targetEvent);
+    const nextEntry = {
+      id: `sp_${Date.now()}`,
+      date: toLocalDateStr(),
+      role: spendingRole || "Photographer",
+      amount: amt,
+    };
+    const ok = await persistEventSpendingEntries(
+      targetEvent,
+      [...existing, nextEntry],
+      `Added ${formatPKR(amt)} for ${nextEntry.role}`
+    );
+    if (ok) {
+      setSpendingAmount("");
+    }
+  };
+
+  const handleRemoveSpendingEntry = async (targetEvent, entryIndex) => {
+    if (!targetEvent) return;
+    const existing = getEffectiveSpendingEntries(targetEvent);
+    const removed = existing[entryIndex];
+    const nextEntries = existing.filter((_, idx) => idx !== entryIndex);
+    await persistEventSpendingEntries(
+      targetEvent,
+      nextEntries,
+      removed ? `Removed ${removed.role} (${formatPKR(removed.amount)})` : "Spending entry removed"
+    );
   };
 
   const handleOpenNewEventModal = () => {
@@ -808,7 +899,8 @@ export default function AdminEventsBudgetPage() {
     setPaymentModalTab("payment");
     const rem = Math.max(0, Number(event.total_amount || 0) - Number(event.paid_amount || 0));
     setPaymentAmount(rem > 0 ? String(rem) : "");
-    setSpendingAmount(String(getEventSpending(event) || ""));
+    setSpendingRole("Photographer");
+    setSpendingAmount("");
     setPaymentDate(toLocalDateStr());
     setPaymentMethod("Cash");
     setPaymentNotes("");
@@ -955,7 +1047,14 @@ export default function AdminEventsBudgetPage() {
 
       const albumMeta = hasGlobalAlbum ? " | Album: Included" : "";
       const spending = Math.max(0, Number(newEventData.total_spending || 0));
-      const spendingMeta = spending > 0 ? ` [SPENT:${spending}]` : "";
+      const existingEditingEvent = editingEventId ? events.find((ev) => ev.id === editingEventId) : null;
+      const existingLogEntries = existingEditingEvent ? parseEventSpendingLog(existingEditingEvent) : [];
+      const existingLogSum = existingLogEntries.reduce((sum, item) => sum + item.amount, 0);
+      const preserveLogTag =
+        existingLogEntries.length > 0 && spending === existingLogSum
+          ? ` ${serializeSpendingLog(existingLogEntries)}`
+          : "";
+      const spendingMeta = spending > 0 ? ` [SPENT:${spending}]${preserveLogTag}` : "";
       const notesPayload = `${datesMeta}${durLabel}${programsSummary}${albumMeta}${spendingMeta}${newEventData.notes ? ` | ${newEventData.notes}` : ""}`;
 
       const payload = {
@@ -1201,6 +1300,7 @@ export default function AdminEventsBudgetPage() {
     if (!notes) return "";
     return String(notes)
       .replace(/\[DATES:[^\]]*\]/gi, "")
+      .replace(/\[SPENDLOG:[^\]]*\]/gi, "")
       .replace(/\[SPENT:[^\]]*\]/gi, "")
       .replace(/Duration:\s*[^|]+(\|)?/gi, "")
       .replace(/Day\s*\d+\s*(?:\([^)]*\))?:?[^|]+(\|)?/gi, "")
@@ -2550,7 +2650,8 @@ export default function AdminEventsBudgetPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setSpendingAmount(String(getEventSpending(activeEventForPayment) || ""));
+                  setSpendingRole("Photographer");
+                  setSpendingAmount("");
                   setPaymentModalTab("spending");
                 }}
                 className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
@@ -2686,40 +2787,137 @@ export default function AdminEventsBudgetPage() {
                 </div>
               </form>
             ) : (
-              /* Team Spending Form (Inside Pay Modal) */
-              <form onSubmit={handleSaveSpending} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5">
-                    Team Spending (Total Expenses)
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400 font-mono">
-                      Rs
-                    </span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="500"
-                      placeholder="0"
-                      value={spendingAmount}
-                      onChange={(e) => setSpendingAmount(e.target.value)}
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-sm text-white font-mono placeholder:text-white/20 transition-all"
-                      autoFocus
-                    />
-                  </div>
-                  <p className="text-[11px] text-text-muted mt-1.5">
-                    Payouts to photographers, videographers, editors, drone crew &amp; transport.
-                  </p>
-                </div>
+              /* Itemized Team Spending Panel (Inside Pay Modal) */
+              (() => {
+                const targetEvt = activeEventForPayment;
+                const entries = getEffectiveSpendingEntries(targetEvt);
+                const totalSpent = entries.reduce((sum, item) => sum + item.amount, 0);
+                const roleTotals = entries.reduce((acc, item) => {
+                  acc[item.role] = (acc[item.role] || 0) + item.amount;
+                  return acc;
+                }, {});
+                const deal = Math.max(0, Number(targetEvt.total_amount || 0));
+                const paid = Math.max(0, Number(targetEvt.paid_amount || 0));
+                const cashNet = paid - totalSpent;
+                const expectedNet = deal - totalSpent;
 
-                {/* Live Profit Preview */}
-                {(() => {
-                  const deal = Math.max(0, Number(activeEventForPayment.total_amount || 0));
-                  const paid = Math.max(0, Number(activeEventForPayment.paid_amount || 0));
-                  const spent = Math.max(0, Number(spendingAmount || 0));
-                  const cashNet = paid - spent;
-                  const expectedNet = deal - spent;
-                  return (
+                return (
+                  <div className="space-y-4">
+                    {/* 2-Field Add Payout Form */}
+                    <form onSubmit={handleAddSpendingEntry} className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1">
+                            Paid To
+                          </label>
+                          <select
+                            value={spendingRole}
+                            onChange={(e) => setSpendingRole(e.target.value)}
+                            className="w-full px-3 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-xs font-semibold text-white cursor-pointer"
+                          >
+                            {TEAM_ROLES.map((role) => (
+                              <option key={role} value={role} className="bg-[#181818] text-white">
+                                {role}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1">
+                            Amount (Rs)
+                          </label>
+                          <div className="flex gap-2">
+                            <div className="relative flex-1 min-w-0">
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400 font-mono">
+                                Rs
+                              </span>
+                              <input
+                                type="number"
+                                min="1"
+                                step="100"
+                                placeholder="0"
+                                value={spendingAmount}
+                                onChange={(e) => setSpendingAmount(e.target.value)}
+                                className="w-full pl-9 pr-2.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-xs sm:text-sm text-white font-mono font-bold placeholder:text-white/20"
+                                autoFocus
+                              />
+                            </div>
+                            <button
+                              type="submit"
+                              disabled={submittingSpending}
+                              className="px-3.5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-extrabold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                            >
+                              {submittingSpending ? "..." : "+ Add"}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </form>
+
+                    {/* Compact Role Totals Strip */}
+                    {Object.keys(roleTotals).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {Object.entries(roleTotals).map(([role, sum]) => (
+                          <span
+                            key={role}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px]"
+                          >
+                            <span className="text-text-muted font-medium">{role}:</span>
+                            <span className="text-amber-300 font-mono font-bold">{formatPKR(sum)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Day-Wise Chronological Payout Log */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-text-muted">
+                        <span>Payout Log ({entries.length})</span>
+                        <span className="text-amber-400 font-mono">Total: {formatPKR(totalSpent)}</span>
+                      </div>
+
+                      {entries.length === 0 ? (
+                        <p className="text-xs text-text-muted italic py-3 text-center bg-[#181818] rounded-xl border border-white/5">
+                          No team payouts logged yet.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-white/5 max-h-40 overflow-y-auto bg-[#181818] rounded-xl border border-white/5 px-3">
+                          {entries.map((item, idx) => (
+                            <div
+                              key={item.id || idx}
+                              className="py-2 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="text-[11px] font-mono text-text-muted shrink-0">
+                                  {formatEventDate(item.date)}
+                                </span>
+                                <span className="text-white/20">·</span>
+                                <span className="font-semibold text-white truncate">
+                                  {item.role}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <span className="font-mono font-bold text-amber-300">
+                                  {formatPKR(item.amount)}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={submittingSpending}
+                                  onClick={() => handleRemoveSpendingEntry(targetEvt, idx)}
+                                  className="p-1 rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40"
+                                  title="Remove payout"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Live Profit Summary */}
                     <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#181818] border border-white/10">
                       <div>
                         <span className="text-[10px] text-emerald-400 block uppercase font-bold tracking-wider">
@@ -2738,26 +2936,19 @@ export default function AdminEventsBudgetPage() {
                         </span>
                       </div>
                     </div>
-                  );
-                })()}
 
-                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentModalOpen(false)}
-                    className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingSpending}
-                    className="px-5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
-                  >
-                    {submittingSpending ? <span>Saving...</span> : <span>Save Spending</span>}
-                  </button>
-                </div>
-              </form>
+                    <div className="flex items-center justify-end pt-2 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentModalOpen(false)}
+                        className="px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white hover:bg-white/10 transition-all cursor-pointer"
+                      >
+                        Done
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
             )}
           </div>
         </div>
@@ -3927,6 +4118,54 @@ export default function AdminEventsBudgetPage() {
                     </p>
                   )}
                 </div>
+
+                {/* 5. Team Spending Breakdown (Day-Wise Log) */}
+                {(() => {
+                  const spendEntries = getEffectiveSpendingEntries(ev);
+                  const spendTotal = spendEntries.reduce((sum, item) => sum + item.amount, 0);
+                  return (
+                    <div className="pt-4 border-t border-white/10 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] uppercase font-bold text-text-muted tracking-wider">
+                          Team Spending Log ({spendEntries.length})
+                        </span>
+                        {spendTotal > 0 && (
+                          <span className="text-xs font-mono font-bold text-amber-300">
+                            {formatPKR(spendTotal)}
+                          </span>
+                        )}
+                      </div>
+
+                      {spendEntries.length > 0 ? (
+                        <div className="divide-y divide-white/5 max-h-36 overflow-y-auto pr-1">
+                          {spendEntries.map((item, idx) => (
+                            <div
+                              key={item.id || idx}
+                              className="py-2 flex items-center justify-between text-xs gap-2"
+                            >
+                              <div className="flex items-center gap-2 text-[11px] min-w-0">
+                                <span className="font-mono text-text-muted shrink-0">
+                                  {formatEventDate(item.date)}
+                                </span>
+                                <span className="text-white/20">·</span>
+                                <span className="text-white font-semibold truncate">
+                                  {item.role}
+                                </span>
+                              </div>
+                              <span className="font-mono font-bold text-amber-400 shrink-0">
+                                -{formatPKR(item.amount)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-text-muted py-1">
+                          No team payouts recorded yet.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Footer (Clean single row, no extra icons) */}
@@ -3991,9 +4230,15 @@ export default function AdminEventsBudgetPage() {
       {spendingModalOpen && activeEventForSpending && (
         <div
           className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSpendingModalOpen(false);
+          }}
           onWheel={(e) => e.stopPropagation()}
         >
-          <div className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md p-4 sm:p-6 shadow-2xl relative space-y-4 sm:space-y-5 animate-in fade-in zoom-in-95 duration-150">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#141414] border border-white/10 rounded-2xl w-full max-w-md max-h-[88vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative space-y-4 sm:space-y-5 animate-in fade-in zoom-in-95 duration-150"
+          >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-3 sm:pb-4">
               <div>
@@ -4038,40 +4283,137 @@ export default function AdminEventsBudgetPage() {
               </div>
             </div>
 
-            {/* Form */}
-            <form onSubmit={handleSaveSpending} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5">
-                  Team Spending (Total Expenses)
-                </label>
-                <div className="relative">
-                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400 font-mono">
-                    Rs
-                  </span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="500"
-                    placeholder="0"
-                    value={spendingAmount}
-                    onChange={(e) => setSpendingAmount(e.target.value)}
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-sm text-white font-mono placeholder:text-white/20 transition-all"
-                    autoFocus
-                  />
-                </div>
-                <p className="text-[11px] text-text-muted mt-1.5">
-                  Photographers, videographers, editors, drone operator, travel &amp; album costs.
-                </p>
-              </div>
+            {/* Itemized Team Spending Form & Log */}
+            {(() => {
+              const targetEvt = activeEventForSpending;
+              const entries = getEffectiveSpendingEntries(targetEvt);
+              const totalSpent = entries.reduce((sum, item) => sum + item.amount, 0);
+              const roleTotals = entries.reduce((acc, item) => {
+                acc[item.role] = (acc[item.role] || 0) + item.amount;
+                return acc;
+              }, {});
+              const deal = Math.max(0, Number(targetEvt.total_amount || 0));
+              const paid = Math.max(0, Number(targetEvt.paid_amount || 0));
+              const cashNet = paid - totalSpent;
+              const expectedNet = deal - totalSpent;
 
-              {/* Live Profit Preview (Consistent with Table & Pay Modal) */}
-              {(() => {
-                const deal = Math.max(0, Number(activeEventForSpending.total_amount || 0));
-                const paid = Math.max(0, Number(activeEventForSpending.paid_amount || 0));
-                const spent = Math.max(0, Number(spendingAmount || 0));
-                const cashNet = paid - spent;
-                const expectedNet = deal - spent;
-                return (
+              return (
+                <div className="space-y-4">
+                  {/* 2-Field Add Payout Form */}
+                  <form onSubmit={handleAddSpendingEntry} className="space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1">
+                          Paid To
+                        </label>
+                        <select
+                          value={spendingRole}
+                          onChange={(e) => setSpendingRole(e.target.value)}
+                          className="w-full px-3 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-xs font-semibold text-white cursor-pointer"
+                        >
+                          {TEAM_ROLES.map((role) => (
+                            <option key={role} value={role} className="bg-[#181818] text-white">
+                              {role}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1">
+                          Amount (Rs)
+                        </label>
+                        <div className="flex gap-2">
+                          <div className="relative flex-1 min-w-0">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-amber-400 font-mono">
+                              Rs
+                            </span>
+                            <input
+                              type="number"
+                              min="1"
+                              step="100"
+                              placeholder="0"
+                              value={spendingAmount}
+                              onChange={(e) => setSpendingAmount(e.target.value)}
+                              className="w-full pl-9 pr-2.5 py-2.5 rounded-xl bg-[#181818] border border-white/10 focus:border-amber-400 focus:outline-none text-xs sm:text-sm text-white font-mono font-bold placeholder:text-white/20"
+                              autoFocus
+                            />
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={submittingSpending}
+                            className="px-3.5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-extrabold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all shrink-0 cursor-pointer disabled:opacity-50"
+                          >
+                            {submittingSpending ? "..." : "+ Add"}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </form>
+
+                  {/* Compact Role Totals Strip */}
+                  {Object.keys(roleTotals).length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {Object.entries(roleTotals).map(([role, sum]) => (
+                        <span
+                          key={role}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-[11px]"
+                        >
+                          <span className="text-text-muted font-medium">{role}:</span>
+                          <span className="text-amber-300 font-mono font-bold">{formatPKR(sum)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Day-Wise Chronological Payout Log */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] uppercase tracking-wider font-bold text-text-muted">
+                      <span>Payout Log ({entries.length})</span>
+                      <span className="text-amber-400 font-mono">Total: {formatPKR(totalSpent)}</span>
+                    </div>
+
+                    {entries.length === 0 ? (
+                      <p className="text-xs text-text-muted italic py-3 text-center bg-[#181818] rounded-xl border border-white/5">
+                        No team payouts logged yet.
+                      </p>
+                    ) : (
+                      <div className="divide-y divide-white/5 max-h-40 overflow-y-auto bg-[#181818] rounded-xl border border-white/5 px-3">
+                        {entries.map((item, idx) => (
+                          <div
+                            key={item.id || idx}
+                            className="py-2 flex items-center justify-between gap-2 text-xs"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-[11px] font-mono text-text-muted shrink-0">
+                                {formatEventDate(item.date)}
+                              </span>
+                              <span className="text-white/20">·</span>
+                              <span className="font-semibold text-white truncate">
+                                {item.role}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono font-bold text-amber-300">
+                                {formatPKR(item.amount)}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={submittingSpending}
+                                onClick={() => handleRemoveSpendingEntry(targetEvt, idx)}
+                                className="p-1 rounded-md text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40"
+                                title="Remove payout"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Live Profit Preview */}
                   <div className="grid grid-cols-2 gap-2 p-3 rounded-xl bg-[#181818] border border-white/10">
                     <div>
                       <span className="text-[10px] text-emerald-400 block uppercase font-bold tracking-wider">
@@ -4090,34 +4432,20 @@ export default function AdminEventsBudgetPage() {
                       </span>
                     </div>
                   </div>
-                );
-              })()}
 
-              {/* Actions */}
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setSpendingModalOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-text-muted hover:text-white hover:bg-white/10 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingSpending}
-                  className="px-5 py-2.5 rounded-xl bg-accent-gold text-bg-primary font-bold text-xs uppercase tracking-wider hover:bg-accent-warm transition-all flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
-                >
-                  {submittingSpending ? (
-                    <span>Saving...</span>
-                  ) : (
-                    <>
-                      <Check className="w-4 h-4" />
-                      <span>Save Spending</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+                  {/* Actions */}
+                  <div className="flex items-center justify-end pt-2 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setSpendingModalOpen(false)}
+                      className="px-5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white hover:bg-white/10 transition-all cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
