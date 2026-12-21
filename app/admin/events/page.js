@@ -1079,31 +1079,6 @@ export default function AdminEventsBudgetPage() {
     }
   };
 
-  // 6. Complete Fresh Start - Wipe All Events & Cache
-  const handleClearAllData = async () => {
-    if (!confirm("Are you sure you want to completely remove ALL event bookings and payments? This will give you a 100% fresh start.")) {
-      return;
-    }
-
-    try {
-      setRefreshing(true);
-      await fetch("/api/admin/events", { method: "DELETE" });
-      setEvents([]);
-      try {
-        localStorage.removeItem("fsv_cached_events");
-      } catch {}
-      showToast("All event data wiped! Fresh start ready.");
-    } catch {
-      setEvents([]);
-      try {
-        localStorage.removeItem("fsv_cached_events");
-      } catch {}
-      showToast("Event data cleared.");
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
   const availableMonths = useMemo(() => {
     const monthsSet = new Set();
     events.forEach((ev) => {
@@ -1543,19 +1518,6 @@ export default function AdminEventsBudgetPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-accent-gold" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
-
-          {events.length > 0 && (
-            <button
-              type="button"
-              onClick={handleClearAllData}
-              disabled={refreshing}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-950/30 border border-rose-500/20 hover:border-rose-500/40 text-rose-300 text-xs font-semibold transition-all cursor-pointer"
-              title="Clear all event records and start fresh"
-            >
-              <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-              <span>Clear All</span>
-            </button>
-          )}
 
           <Link
             href="/admin"
